@@ -30,7 +30,7 @@ function DinnerCard({
   const dinner = day.dinner;
   const selected = dinner?.kind === 'recipe' ? dinner.recipeId : '';
   return (
-    <article className="dayCard">
+    <article className="dayCard householdDayCard">
       <div className="dayTop">
         <span>{dayNames[index]}</span>
         <time dateTime={day.date}>{day.date.slice(5)}</time>
@@ -72,7 +72,7 @@ function DinnerCard({
         </p>
       )}
       {day.editable && (
-        <>
+        <div className="dinnerControls">
           <label className="selectLabel" htmlFor={'meal-' + day.date}>
             Choose dinner for {dayNames[index]}
           </label>
@@ -133,7 +133,7 @@ function DinnerCard({
               )}
             </div>
           </form>
-        </>
+        </div>
       )}
     </article>
   );
@@ -196,7 +196,7 @@ export function WeekPlanner({
         </div>
         <aside className="planSummary" aria-label="Plan summary">
           <div className="summaryImage" aria-hidden="true" />
-          <div className="summaryBody">
+          <div className="summaryBody householdSummaryBody">
             <h3>Your week at a glance</h3>
             <div className="summaryCount">
               <span>Dinners planned</span>
@@ -204,24 +204,37 @@ export function WeekPlanner({
                 {dayCount} <small>/ 4</small>
               </strong>
             </div>
-            {week.mode === 'draft' && week.canEdit && (
-              <button className="primary" disabled={busy} onClick={onFinalize}>
-                Finalize &amp; see list →
-              </button>
-            )}
-            {week.mode === 'draft' && week.canEdit && (
-              <button
-                className="workspaceButton"
-                disabled={busy}
-                onClick={onSuggest}
-              >
-                Suggest dinners for open slots
-              </button>
-            )}
-            {week.mode === 'finalized' && (
-              <button className="primary" disabled={busy} onClick={onShopping}>
-                Open shopping list →
-              </button>
+            {(week.mode === 'finalized' ||
+              (week.mode === 'draft' && week.canEdit)) && (
+              <div className="summaryActions">
+                {week.mode === 'draft' && week.canEdit && (
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={onFinalize}
+                  >
+                    Finalize &amp; see list →
+                  </button>
+                )}
+                {week.mode === 'draft' && week.canEdit && (
+                  <button
+                    className="workspaceButton"
+                    disabled={busy}
+                    onClick={onSuggest}
+                  >
+                    Suggest dinners for open slots
+                  </button>
+                )}
+                {week.mode === 'finalized' && (
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={onShopping}
+                  >
+                    Open shopping list →
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </aside>

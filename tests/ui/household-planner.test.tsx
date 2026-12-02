@@ -18,7 +18,7 @@ Object.defineProperty(globalThis, 'navigator', {
 });
 
 test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off an item', async () => {
-  const { render, cleanup, screen, waitFor } =
+  const { render, cleanup, screen, waitFor, within } =
     await import('@testing-library/react');
   const { default: userEvent } = await import('@testing-library/user-event');
   const { HouseholdPlanner } =
@@ -160,9 +160,27 @@ test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off
       'recipe',
     );
     await screen.findByText('Dinner saved.');
-    await user.click(
-      screen.getByRole('button', { name: /finalize & see list/i }),
+    const mondayControls = screen
+      .getByLabelText('Choose dinner for Monday')
+      .closest('.dinnerControls');
+    assert.ok(mondayControls instanceof HTMLElement);
+    assert.equal(
+      within(mondayControls).getByRole('button', { name: 'Save note' })
+        .parentElement,
+      within(mondayControls).getByRole('button', { name: 'Clear' })
+        .parentElement,
     );
+    const finalizeButton = screen.getByRole('button', {
+      name: /finalize & see list/i,
+    });
+    assert.equal(
+      finalizeButton.closest('.summaryActions'),
+      screen
+        .getByRole('button', { name: 'Suggest dinners for open slots' })
+        .closest('.summaryActions'),
+    );
+    assert.ok(finalizeButton.closest('.summaryActions'));
+    await user.click(finalizeButton);
     const checkbox = await screen.findByRole('checkbox', {
       name: 'Purchased flour',
     });

@@ -873,12 +873,46 @@ main {
 }
 .workspaceFields > * {
   flex: 1 1 9rem;
+  min-width: 0;
+}
+.householdDayCard {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.dinnerControls {
+  margin-top: auto;
+}
+.dinnerControls .workspaceForm {
+  margin-bottom: 0;
+}
+.dinnerControls .workspaceActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.dinnerControls .workspaceButton {
+  min-width: 0;
+}
+.householdSummaryBody {
+  min-width: 0;
+}
+.summaryActions {
+  display: grid;
+  gap: 0.65rem;
+}
+.summaryActions > :is(.primary, .workspaceButton) {
+  min-width: 0;
+  min-height: 46px;
+  overflow-wrap: anywhere;
 }
 .weekNav {
   margin-bottom: 1.25rem;
 }
 .workspaceButton {
+  max-width: 100%;
   min-height: 44px;
+  overflow-wrap: anywhere;
   border: 1px solid currentColor;
   border-radius: 0.5rem;
   padding: 0.45rem 0.8rem;
@@ -961,6 +995,22 @@ main {
 
 .shoppingCategory {
   margin: 0.75rem 0;
+}
+
+@media (max-width: 600px) {
+  .weekNav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .weekNav > strong {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .weekNav > :last-child:nth-child(4) {
+    grid-column: 1 / -1;
+  }
 }
 
 .calendarLabels {
