@@ -1,0 +1,42 @@
+{
+  "contract": "preview-contract.md",
+  "targetViewports": [
+    "390x844",
+    "1440x900"
+  ],
+  "accessibility": {
+    "status": "untested",
+    "evidence": "Focus styles, labels, reduced motion, and touch sizes were implemented, but rendered keyboard and contrast checks could not be performed because the browser access host was unavailable."
+  },
+  "responsive": {
+    "status": "untested",
+    "evidence": "Responsive breakpoints were implemented, but the two target viewports could not be inspected because the browser access host was unavailable."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "not-applicable",
+      "reason": "The sample preview does not load asynchronous data."
+    },
+    "empty": {
+      "status": "untested",
+      "evidence": "Empty meal and shopping-list views exist; rendered inspection was unavailable."
+    },
+    "error": {
+      "status": "untested",
+      "evidence": "The existing sign-in error exists; rendered inspection was unavailable."
+    },
+    "partial": {
+      "status": "not-applicable",
+      "reason": "The sample does not load partial server data."
+    },
+    "success": {
+      "status": "untested",
+      "evidence": "The finalize interaction is covered by a DOM test; rendered inspection was unavailable."
+    },
+    "permission": {
+      "status": "untested",
+      "evidence": "The household access page exists; rendered inspection was unavailable."
+    }
+  },
+  "renderedEvidence": []
+}
