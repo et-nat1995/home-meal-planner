@@ -14,6 +14,7 @@ const unitOptions = [
   ['l', 'L'],
   ['g', 'g'],
   ['kg', 'kg'],
+  ['lb', 'lb'],
   ['mg', 'mg'],
 ] as const;
 

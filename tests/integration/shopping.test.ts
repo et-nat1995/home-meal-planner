@@ -239,3 +239,88 @@ test(
     }
   },
 );
+
+test(
+  'combines confidently recognized raw and structured ingredients across recipes',
+  { skip: !databaseUrl },
+  async () => {
+    const pool = new Pool({ connectionString: databaseUrl });
+    const client = await pool.connect();
+    const householdId = randomUUID();
+    const firstRecipe = randomUUID();
+    const secondRecipe = randomUUID();
+    const weekId = randomUUID();
+    const flourId = randomUUID();
+
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        "INSERT INTO household(id,name,time_zone) VALUES ($1,'Recipe fixture','America/Phoenix')",
+        [householdId],
+      );
+      await client.query(
+        "INSERT INTO ingredients(household_id,id,normalized_key,name) VALUES ($1,$2,'flour','Flour')",
+        [householdId, flourId],
+      );
+      await client.query(
+        'INSERT INTO recipes(household_id,id) VALUES ($1,$2),($1,$3)',
+        [householdId, firstRecipe, secondRecipe],
+      );
+      await client.query(
+        "INSERT INTO recipe_revisions(household_id,recipe_id,version,title) VALUES ($1,$2,1,'Pasta'),($1,$3,1,'Cake')",
+        [householdId, firstRecipe, secondRecipe],
+      );
+      await client.query(
+        `INSERT INTO recipe_ingredient_lines(household_id,recipe_id,version,position,raw_text,ingredient_id,
+          quantity_numerator,quantity_denominator,unit_code)
+         VALUES ($1,$2,1,1,'1 cup flour',$4,1,1,'cup'),
+                ($1,$2,1,2,'2 eggs',NULL,NULL,NULL,NULL),
+                ($1,$3,1,1,'8 tablespoons flour',NULL,NULL,NULL,NULL),
+                ($1,$3,1,2,'3 eggs',NULL,NULL,NULL,NULL),
+                ($1,$3,1,3,'100 grams flour',NULL,NULL,NULL,NULL),
+                ($1,$3,1,4,'1–2 eggs',NULL,NULL,NULL,NULL)`,
+        [householdId, firstRecipe, secondRecipe, flourId],
+      );
+      await client.query(
+        `INSERT INTO week_plans(household_id,id,week_start,time_zone,editable_until,finalized_at)
+         VALUES($1,$2,'2099-01-05','America/Phoenix','2099-01-12T07:00Z','2099-01-06T07:00Z')`,
+        [householdId, weekId],
+      );
+      await client.query(
+        `INSERT INTO plan_slots(household_id,plan_id,day_offset,recipe_id,recipe_version)
+         VALUES ($1,$2,0,$3,1),($1,$2,1,$4,1)`,
+        [householdId, weekId, firstRecipe, secondRecipe],
+      );
+
+      const list = await reconcileShoppingList(client, householdId, weekId);
+      assert.equal(list.items.length, 4);
+      const volume = list.items.find((item) => item.unit === 'cup');
+      const mass = list.items.find((item) => item.unit === 'g');
+      const count = list.items.find((item) => item.unit === 'each');
+      const ambiguous = list.items.find((item) => item.label === '1–2 eggs');
+      assert.deepEqual(volume?.amount, { numerator: '3', denominator: '2' });
+      assert.deepEqual(
+        volume?.sources.map(({ rawText, recipeTitle }) => [
+          rawText,
+          recipeTitle,
+        ]),
+        [
+          ['1 cup flour', 'Pasta'],
+          ['8 tablespoons flour', 'Cake'],
+        ],
+      );
+      assert.deepEqual(mass?.amount, { numerator: '100', denominator: '1' });
+      assert.deepEqual(count?.amount, { numerator: '5', denominator: '1' });
+      assert.equal(count?.sources.length, 2);
+      assert.equal(ambiguous?.amount, null);
+      assert.deepEqual(
+        await reconcileShoppingList(client, householdId, weekId),
+        list,
+      );
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+      await pool.end();
+    }
+  },
+);

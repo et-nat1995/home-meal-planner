@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { revisionTag } from '../contracts/revision';
+import { normalizeRequirement, reducedAmount } from './ingredient-requirement';
+export { reducedAmount } from './ingredient-requirement';
 
 type Queryable = Pool | PoolClient;
 export type Amount = { numerator: string; denominator: string };
@@ -66,18 +68,6 @@ function amount(
     : { numerator, denominator };
 }
 
-export function reducedAmount(numerator: bigint, denominator: bigint): Amount {
-  if (numerator < 0n || denominator <= 0n)
-    throw new RangeError('Invalid shopping amount');
-  let a = numerator;
-  let b = denominator;
-  while (b !== 0n) [a, b] = [b, a % b];
-  return {
-    numerator: String(numerator / a),
-    denominator: String(denominator / a),
-  };
-}
-
 function add(a: Amount, b: Amount) {
   const an = BigInt(a.numerator),
     ad = BigInt(a.denominator);
@@ -85,20 +75,6 @@ function add(a: Amount, b: Amount) {
     bd = BigInt(b.denominator);
   return reducedAmount(an * bd + bn * ad, ad * bd);
 }
-
-// Only known codes are converted. Metric mass is exact; no mass-volume
-// equivalence or ingredient aliases are inferred.
-const units = new Map<string, [string, bigint, bigint]>([
-  ['cup', ['cup', 1n, 1n]],
-  ['tbsp', ['cup', 1n, 16n]],
-  ['tsp', ['cup', 1n, 48n]],
-  ['g', ['g', 1n, 1n]],
-  ['kg', ['g', 1000n, 1n]],
-  ['mg', ['g', 1n, 1000n]],
-  ['ml', ['ml', 1n, 1n]],
-  ['l', ['ml', 1000n, 1n]],
-  ['each', ['each', 1n, 1n]],
-]);
 
 type ItemRow = {
   id: string;
@@ -405,26 +381,34 @@ export async function reconcileShoppingList(
     updatedContributions ||= current.changed;
     active.add(current.id);
     const value = amount(row.quantity_numerator, row.quantity_denominator);
-    const conversion = row.unit_code ? units.get(row.unit_code) : undefined;
-    const canGroup = value && conversion && row.ingredient_id;
-    const unit = canGroup
-      ? conversion[0]
-      : (row.original_unit ?? row.unit_code);
-    const quantity = canGroup
-      ? reducedAmount(
-          BigInt(value.numerator) * conversion[1],
-          BigInt(value.denominator) * conversion[2],
-        )
-      : value;
-    const groupKey = canGroup ? `${row.ingredient_id}:${unit}` : current.id;
+    const normalized = normalizeRequirement({
+      rawText: row.raw_text,
+      name: row.name,
+      amount: value,
+      unitCode: row.unit_code,
+      originalUnit: row.original_unit,
+    });
+    const unit = normalized?.unit ?? row.original_unit ?? row.unit_code;
+    const quantity = normalized?.amount ?? value;
+    const groupKey = normalized ? `group:${normalized.key}` : current.id;
     const existing = groups.get(groupKey);
     if (existing && quantity && existing.amount) {
       existing.ids.push(current.id);
       existing.amount = add(existing.amount, quantity);
+      // Use a stored ingredient as the display/foreign-key representative,
+      // whichever slot order contributes the unstructured line first.
+      if (
+        row.ingredient_id &&
+        (!existing.ingredientId || row.ingredient_id < existing.ingredientId)
+      ) {
+        existing.ingredientId = row.ingredient_id;
+        existing.label = row.name ?? existing.label;
+        existing.category = row.category ?? existing.category;
+      }
     } else {
       groups.set(groupKey, {
         ids: [current.id],
-        label: row.name ?? row.raw_text,
+        label: row.name ?? normalized?.name ?? row.raw_text,
         ingredientId: row.ingredient_id,
         amount: quantity,
         unit,
