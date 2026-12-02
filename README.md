@@ -41,3 +41,7 @@ The migration command applies Better Auth's required tables and the initial hous
 `npm run test:integration` starts a disposable local PostgreSQL instance, exercises the access rules, and deletes its temporary database after the test. It needs permission to start a local server. On Node 22, the current lint dependencies recommend Node 22.13 or newer.
 
 The local HTTPS, DNS and Raspberry Pi deployment approach is still undecided. Do not expose the development server on the home network or use real household data until secure network access, account recovery, revocation, and the remaining foundation are complete.
+
+## Monolith foundation
+
+- [First-slice architecture and build order](docs/MONOLITH.md)
