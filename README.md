@@ -45,3 +45,4 @@ The local HTTPS, DNS and Raspberry Pi deployment approach is still undecided. Do
 ## Monolith foundation
 
 - [First-slice architecture and build order](docs/MONOLITH.md)
+- [PostgreSQL bootstrap migration](db/migrations/001_core.sql)
