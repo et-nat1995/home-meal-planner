@@ -18,10 +18,12 @@ Paths in the table are relative to `/api/v1`. Lists and plans share the local Mo
 | Method and path | Request / behavior | Response |
 | --- | --- | --- |
 | `GET /session` | Read authenticated user and household display settings. Authentication sign-in/sign-out lives under the selected auth framework, not this domain endpoint. | `200` user and household timezone |
-| `GET /recipes?q=&status=&cursor=` | Search private recipes; default active. A cursor or bounded page works for the library; archived records are opt-in here. | `200` recipe summaries and next cursor |
+| `GET /recipes?q=` | Search title or tag within active private recipes, up to 50; archived records remain available by id. | `200` recipe summaries and `hasMore` |
 | `POST /recipes` | Title, ordered ingredients and steps, optional source reference. Ingredient lines carry original text, optional exact amount, unit and confirmed canonical identity. | `201`, Location header, recipe and tag |
 | `GET /recipes/{recipeId}` | Current revision, including archived content if permitted. | `200` recipe detail and tag |
 | `PATCH /recipes/{recipeId}` | Save changes against the current revision; existing ingredient lines retain opaque IDs across reorder and edits. Archive through `status: "archived"`; keep existing plans readable. Do not offer hard delete or new assignment of archived recipes. | `200` saved recipe and tag |
+| `GET/PATCH /recipes/{recipeId}/ratings` | Read or update optional collective adult score and kids yes/no. PATCH takes its own rating ETag; unknown stays null. | `200` ratings and ETag |
+| `POST /weeks/{monday}/suggestions` | Fill only untouched Monday–Thursday slots using the current plan ETag. Never overwrites a finalized plan, explicit clears or saved dinners. | `200` canonical week and ETag |
 | `GET /weeks/{monday}` | Read seven local days, including four editable dinner slots before cutoff. Do not create a row on read. Historical responses resolve pinned recipe content as of cutoff, not current library state. | `200` plan, mode, cutoff, action flags and plan tag |
 | `PUT /weeks/{monday}/slots/{date}/dinner` | Replace one slot with a recipe reference or a free-form note. Use entered recipe amounts without scaling. Free-form notes make no contributions. | `200` plan and plan tag; affected list revision if applicable |
 | `DELETE /weeks/{monday}/slots/{date}/dinner` | Clear the slot; respect week cutoff and plan revision. | `200` canonical plan with affected list revision if applicable |
@@ -33,7 +35,7 @@ Paths in the table are relative to `/api/v1`. Lists and plans share the local Mo
 | `POST /weeks/{monday}/shopping-list/items/{id}/resolve` | Accept current calculation or explicitly set decisions against the displayed current list revision. Clears only this successor's review. | `200` canonical list and tag |
 | `POST /weeks/{monday}/shopping-list/removed-reviews/{id}/acknowledge` | Acknowledge a removed requirement separately; never restore its retired ID. | `200` canonical list and tag |
 
-For the manual slice, do not expose scheduling, public publishing, calendar, OCR/import, or pantry endpoints. No client-triggered recalculation endpoint: the server reconciles as part of the relevant writes.
+Calendar labels are included in the week response. Scheduled drafts use the operator CLI; there is no public publishing, import, or pantry route. No client-triggered recalculation endpoint: the server reconciles as part of the relevant writes.
 
 ## Worked requests and responses
 
@@ -107,4 +109,4 @@ To apply a new decision during review, use e.g. `{"decision":"set","onHand":true
 | Attempt changes under another household, revoked session or cross-origin request | Request fails without leaking private records or causing a mutation. |
 | Manually add an item, reload on phone, and re-open the same week | Persisted state and item provenance render correctly; a draft cannot edit an actual list. |
 
-The dependency-free revision helper is in `src/contracts/revision.ts`; run `node --test tests/revision.test.ts` on Node 24. It does not perform authorization or database locking, and the route handlers are not implemented in this commit.
+The dependency-free revision helper is in `src/contracts/revision.ts`; run `npm test` on Node 24. It does not perform authorization or database locking; those checks belong in the route/service boundary.

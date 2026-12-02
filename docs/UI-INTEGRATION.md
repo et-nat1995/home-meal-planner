@@ -1,12 +1,12 @@
 # Connecting the existing UI to the meal planner
 
-**Status:** Proposed integration plan. The original proof-of-concept UI is uncommitted on a personal computer and was not available to inspect here. The flows below come from the PRD and accepted ADRs, not from a review of its screens. A local verification harness, if present in this branch, is not the original UI.
+**Status:** Implemented for the manual household flow, based on the PoC committed in `e5f9ea2`. The original sample stays at `/`; the authenticated `/household` reuses the shell and visual styles and uses real database-backed routes. The adapter and views are in `src/features/household`.
 
 ## Integration boundary
 
 Keep the UI, same-origin HTTP routes, domain services and PostgreSQL migrations in one Next.js repo. Use the existing visual components where possible. Replace the prototype's data plumbing, not its styling. Keep form input, expanded sections and transient navigation state in React; put recipes, plan choices, checked-off groceries and revisions on the server. Client code must not read the database directly or reimplement ingredient aggregation. Server-rendered reads may call the same application services directly rather than making loopback HTTP requests. Browser mutations use the repository's API contract.
 
-Suggested order once the source is available:
+Integration order and guardrails:
 
 1. Inventory the prototype's package manager and entry point, route/component tree, styles and assets, fixtures, state stores, storage persistence, and mutations. Record which PRD flows exist, what is display-only, and which files are safe to import. Export or commit the source without environment files or local secrets. Record baseline screenshots of the actual desktop and phone layouts, and run existing tests before moving code.
 2. Move reusable views and their design assets into the Next.js app. Keep route wrappers and the session boundary separate. Build a small typed adapter from API responses into the existing component props; do not leak database row shapes into props.
@@ -32,7 +32,7 @@ Suggested order once the source is available:
 - **Cutoff and archive:** show a clear locked state for a historical week; also handle server rejection if midnight passed while a form was open. Archived recipes remain readable where referenced but are not offered for new selection.
 - **Access / reauthentication:** distinguish session expiry from validation and conflicts. Keep private data out of unauthenticated pages and shared caches.
 
-## Acceptance checks when the source arrives
+## Acceptance checks
 
 - Create a real recipe, assign it, finalize, check a grocery item and reload. Confirm changes survive and are visible in a second browser session.
 - Change an ingredient quantity for a checked item: see a review warning and prior check as context, not as current coverage. Add a manual item first and verify it survives.
