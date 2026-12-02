@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { getAuth } from '../../server/runtime-auth';
 import { getPool } from '../../server/db';
 import { getAuthorizedHousehold } from '../../server/household';
+import { getCurrentWeekStart } from '../../server/weeks';
+import { HouseholdPlanner } from '../../features/household/planner';
 import SignOut from './sign-out';
 
 export const dynamic = 'force-dynamic';
@@ -22,20 +24,10 @@ export default async function HouseholdPage() {
         </div>
       </main>
     );
+  const monday = await getCurrentWeekStart(getPool(), member.householdId);
   return (
-    <main className="authPage">
-      <div className="authCard">
-        <div className="eyebrow">HOUSEHOLD ACCESS</div>
-        <h1>Welcome, {member.displayName}.</h1>
-        <p>
-          Your account has access to this household. Recipes and planning are
-          still being built.
-        </p>
-        <SignOut />
-        <p>
-          <Link href="/">View the sample preview</Link>
-        </p>
-      </div>
-    </main>
+    <HouseholdPlanner memberName={member.displayName} monday={monday}>
+      <SignOut />
+    </HouseholdPlanner>
   );
 }

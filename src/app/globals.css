@@ -851,3 +851,125 @@ main {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Signed-in workspace reuses the preview palette, cards and responsive shell. */
+.signedInBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.signedInBar .primary {
+  min-height: 44px;
+  width: auto;
+  padding: 0.45rem 1rem;
+}
+.workspaceActions,
+.workspaceFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.workspaceFields > * {
+  flex: 1 1 9rem;
+}
+.weekNav {
+  margin-bottom: 1.25rem;
+}
+.workspaceButton {
+  min-height: 44px;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.8rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.workspaceButton:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.workspaceForm {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.65rem 0 1rem;
+}
+.workspaceForm label {
+  display: grid;
+  gap: 0.25rem;
+}
+.workspaceForm :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #858f80;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: #fffefa;
+}
+.workspaceForm > .primary,
+.workspaceForm > .workspaceButton {
+  justify-self: start;
+}
+.ingredientFields {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #858f80;
+  border-radius: 0.5rem;
+}
+.ingredientFields > button {
+  justify-self: start;
+}
+.workspaceNotice {
+  padding: 0.65rem 1rem;
+  background: #f5eee0;
+  border-left: 3px solid #6e795f;
+}
+.shoppingRow:not(:last-child) {
+  border-bottom: 1px solid #b8b7a8;
+}
+.shoppingRow .listItem {
+  align-items: center;
+}
+.shoppingContext,
+.shoppingActions,
+.shoppingReview {
+  margin: 0.5rem 1rem 0.75rem;
+}
+.shoppingReview {
+  padding: 0.65rem;
+  background: #f5eee0;
+  border-left: 3px solid #936145;
+}
+.shoppingContext pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.shoppingCategory {
+  margin: 0.75rem 0;
+}
+
+.calendarLabels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0 0.6rem;
+}
+.demoBar a {
+  color: inherit;
+}
