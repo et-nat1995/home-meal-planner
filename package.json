@@ -7,12 +7,14 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs && node --import tsx --test tests/ui/*.test.tsx",
+    "test": "node --test tests/*.test.mjs && node --import tsx --test tests/*.test.ts tests/ui/*.test.tsx",
     "lint": "eslint .",
     "format:check": "prettier --check src scripts tests eslint.config.mjs package.json tsconfig.json",
     "test:integration": "node scripts/test-integration.mjs",
     "db:migrate": "node --import tsx scripts/migrate.ts",
-    "account:create": "node --import tsx scripts/create-account.ts"
+    "account:create": "node --import tsx scripts/create-account.ts",
+    "drafts:run": "node --import tsx scripts/generate-week-draft.ts",
+    "shopping:rebuild": "node --import tsx scripts/rebuild-shopping-lists.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.27",

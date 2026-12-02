@@ -26,10 +26,12 @@ export function PreviewShell({
   tab,
   onChangeTab,
   children,
+  workspace,
 }: {
   tab: PreviewTab;
   onChangeTab: (tab: PreviewTab) => void;
   children: ReactNode;
+  workspace?: { memberName: string; actions: ReactNode };
 }) {
   return (
     <div className="shell">
@@ -68,18 +70,26 @@ export function PreviewShell({
           <div className="avatar">H</div>
           <div>
             <strong>Our household</strong>
-            <small>Sample workspace</small>
+            <small>{workspace?.memberName ?? 'Sample workspace'}</small>
           </div>
         </div>
       </aside>
       <main id="main-content">
-        <div className="demoBar">
-          <strong>Sample preview</strong>
-          <span>
-            Explore with example meals. Changes reset when you refresh; don’t
-            enter private information.
-          </span>
-        </div>
+        {workspace ? (
+          <div className="demoBar signedInBar">
+            <strong>Private household</strong>
+            {workspace.actions}
+          </div>
+        ) : (
+          <div className="demoBar">
+            <strong>Sample preview</strong>
+            <span>
+              Explore with example meals. Changes reset when you refresh; don’t
+              enter private information.
+            </span>
+            <a href="/sign-in">Household sign-in</a>
+          </div>
+        )}
         <div className="content">
           <header>
             <div>
