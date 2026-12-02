@@ -49,6 +49,7 @@ test('recognizes reliable equivalent recipe units and exact fractional amounts',
 
 test('only recognized count names get equivalent singular and plural identity', () => {
   assert.equal(raw('2 eggs')?.key, raw('1 egg')?.key);
+  assert.equal(raw('2 cloves of garlic')?.key, raw('1 garlic clove')?.key);
   assert.equal(raw('2 red onions')?.key, raw('1 red onion, chopped')?.key);
   assert.notEqual(raw('2 red onions')?.key, raw('1 onion')?.key);
   assert.notEqual(raw('1 cup onion')?.key, raw('1 cup onion powder')?.key);
@@ -61,6 +62,8 @@ test('does not guess ambiguous quantities, packages, ingredients, or units', () 
     '1 to 2 eggs',
     '1 / 2–1 cup flour',
     '1 package eggs',
+    '2 packs eggs',
+    '2 bunches scallions',
     '1 oz of milk',
     'flour to taste',
     '1 cup rice or barley',

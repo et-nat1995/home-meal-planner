@@ -76,7 +76,6 @@ const countWords = new Map(
     ['radish', 'radishes'],
     ['celery stalk', 'celery stalks'],
     ['garlic clove', 'garlic cloves'],
-    ['clove of garlic', 'cloves of garlic'],
     ['chicken breast', 'chicken breasts'],
     ['chicken thigh', 'chicken thighs'],
     ['chicken drumstick', 'chicken drumsticks'],
@@ -86,6 +85,14 @@ const countWords = new Map(
   ]),
 );
 
+for (const alias of [
+  'clove garlic',
+  'cloves garlic',
+  'clove of garlic',
+  'cloves of garlic',
+])
+  countWords.set(alias, 'garlic clove');
+
 function normalize(text: string) {
   return text.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -94,7 +101,7 @@ function foodName(text: string): { name: string; countable: boolean } | null {
   const normalized = normalize(text);
   if (
     !/^[\p{L}\p{M}][\p{L}\p{M}'’ -]{0,159}$/u.test(normalized) ||
-    /\b(?:or|and|to taste|as needed|plus|about|optional|divided|package|pack|bag|bottle|jar|can|cans|gr|oz|ounces?|lbs?|pounds?|pinch|dash|handful|bunch)\b/u.test(
+    /\b(?:or|and|to taste|as needed|plus|about|optional|divided|packages?|packs?|packets?|bags?|bottles?|jars?|cans?|cartons?|boxes|box|containers?|tubes?|gr|oz|ounces?|lbs?|pounds?|pinch(?:es)?|dash(?:es)?|handfuls?|bunch(?:es)?)\b/u.test(
       normalized,
     )
   )
