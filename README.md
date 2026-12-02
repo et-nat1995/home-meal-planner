@@ -28,6 +28,8 @@ Do not expose the development server on a network or enter real household data u
 - Finalize a week to create its shopping list. Add manual items, check off purchases, mark items on hand, edit quantities/categories, and review ingredient changes without losing the old context.
 - Run `npm run drafts:run` to check whether a scheduled draft is due. It is an operator command, not a web route. It deduplicates by household and target week; the host must run it periodically for automatic Sunday and catch-up behavior. **No host timer is installed here.**
 
+If you upgrade from an earlier version and already have finalized shopping lists, run `npm run shopping:rebuild` once and refresh the app. It rebuilds editable finalized lists only; historical lists, manual items, and prior review context are preserved.
+
 ## Checks
 
 ```sh

@@ -13,7 +13,8 @@
     "test:integration": "node scripts/test-integration.mjs",
     "db:migrate": "node --import tsx scripts/migrate.ts",
     "account:create": "node --import tsx scripts/create-account.ts",
-    "drafts:run": "node --import tsx scripts/generate-week-draft.ts"
+    "drafts:run": "node --import tsx scripts/generate-week-draft.ts",
+    "shopping:rebuild": "node --import tsx scripts/rebuild-shopping-lists.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.27",
