@@ -172,7 +172,7 @@ function parseIngredient(line: unknown): IngredientInput | undefined {
   const ingredientNameInput = optionalText(data.ingredientName, 160);
   const ingredientName =
     typeof ingredientNameInput === 'string'
-      ? ingredientNameInput.replace(/\s+/gu, ' ')
+      ? ingredientNameInput.normalize('NFC').replace(/\s+/gu, ' ')
       : ingredientNameInput;
   const originalUnit = optionalText(data.originalUnit, 50);
   const unitCode = optionalText(data.unitCode, 32);
@@ -302,14 +302,16 @@ async function resolveIngredient(
   line: IngredientInput,
 ): Promise<string | null> {
   if (line.ingredientName) {
+    const name = line.ingredientName.normalize('NFC');
+    const key = name.toLowerCase().normalize('NFC');
     const found = await client.query<{ id: string }>(
       'SELECT id FROM ingredients WHERE household_id = $1 AND normalized_key = $2',
-      [householdId, line.ingredientName.toLowerCase()],
+      [householdId, key],
     );
     if (found.rows[0]) return found.rows[0].id;
     const inserted = await client.query<{ id: string }>(
       'INSERT INTO ingredients (household_id, normalized_key, name) VALUES ($1, $2, $3) RETURNING id',
-      [householdId, line.ingredientName.toLowerCase(), line.ingredientName],
+      [householdId, key, name],
     );
     return inserted.rows[0].id;
   }
