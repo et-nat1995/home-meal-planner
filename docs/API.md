@@ -9,6 +9,7 @@
 - Use ISO calendar dates for week keys and meal dates, ISO timestamps for instants, and opaque IDs for entities. A week key must be a Monday in the household calendar; a valid but unsupported slot (e.g. Saturday dinner) returns `422`. Serialize quantities as exact rational strings such as `{ "numerator": "3", "denominator": "2" }`; quantities that cannot be parsed have `amount: null` and their original text. No JavaScript floating-point arithmetic for aggregation.
 - A recipe, plan and finalized shopping list each has an opaque strong ETag. Read endpoints return the tag and a revision in their own DTO. Require `If-Match` on commands against an existing aggregate; a slot edit or finalization checks the plan tag, and a list edit or review checks the list tag. Creating new recipes does not need a tag. A virtual empty week has a defined synthetic tag; create/lock its unique database row before comparing it on its first write. The tag includes the aggregate identity and revision; the following examples abbreviate tags for readability. The API accepts a single strong tag, not a weak tag, wildcard, or list. An empty slot deletion may be a no-op. Never change a revision on an identical retry that changes no data.
 - `428 PRECONDITION_REQUIRED`: missing required tag. `412 STALE_REVISION`: tag is no longer current; provide the current tag after authorizing the caller. `409 WEEK_READ_ONLY`: cutoff reached. `409 LIST_NOT_FINALIZED`: an attempt to edit a draft list. `409 ITEM_REVIEW_REQUIRED`: use the review resolution command rather than applying active decisions on a pending item. `400 INVALID_REQUEST`: malformed JSON/headers. `422 VALIDATION_FAILED`: well-formed but invalid fields or values.
+- Recipe, ratings, week and shopping-list errors share `{ error: { code, message, currentRevision? } }`. When supplied, `currentRevision` is the same opaque strong tag as the response ETag, including its quotes.
 - The UI preserves the unsaved form on a stale response, fetches latest state, shows changed values and allows an explicit reapply or discard. It must not automatically replay a stale mutation. If a stale list item was retired in a merge/split, show successor/context from the refreshed list, never assume that the intent can be applied to a successor.
 
 ## Route matrix
@@ -70,7 +71,7 @@ The alternative request body is `{"kind":"note","text":"Leftovers"}`. A successf
 `ETag: "plan-3"` is also returned. If editing another screen caused revision 3 before the request, the server responds `412`, current `ETag: "plan-3"`:
 
 ```json
-{"error":{"code":"STALE_REVISION","message":"This week changed. Reload it before saving.","currentRevision":"plan-3"}}
+{"error":{"code":"STALE_REVISION","message":"This plan changed. Reload it before saving.","currentRevision":"\"plan-3\""}}
 ```
 
 A finalized list item contains opaque `id`, `kind` (calculated or manual), display label, calculated amount and unit where known, applicable category, provenance lines (date, slot, recipe revision, ingredient line ID, original text and amount), active decisions, and review context (if any). Prior decisions are shown as inactive context, not prefilled as active toggles. The list also has independent `removedReviews`. Example command to resolve a recalculated requirement without reapplying previous decisions:

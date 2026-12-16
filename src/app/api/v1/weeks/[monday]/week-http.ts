@@ -3,6 +3,8 @@ import { getAuthorizedHousehold } from '../../../../../server/household';
 import { getAuth } from '../../../../../server/runtime-auth';
 import { WeekError, type Week } from '../../../../../server/weeks';
 
+import { failure, noStoreHeaders } from '../../api-response';
+
 type Member = NonNullable<Awaited<ReturnType<typeof getAuthorizedHousehold>>>;
 
 export async function handleWeek(
@@ -10,7 +12,7 @@ export async function handleWeek(
   mutation: boolean,
   action: (pool: ReturnType<typeof getPool>, member: Member) => Promise<Week>,
 ) {
-  const headers = new Headers({ 'Cache-Control': 'private, no-store' });
+  const headers = new Headers(noStoreHeaders);
   try {
     const pool = getPool();
     const auth = getAuth();
@@ -39,27 +41,17 @@ export async function handleWeek(
     headers.set('ETag', week.revision);
     return Response.json(week, { headers });
   } catch (error) {
-    if (error instanceof WeekError) {
-      if (error.currentETag) headers.set('ETag', error.currentETag);
-      return Response.json(
-        {
-          error: {
-            code: error.code,
-            message: error.message,
-            ...(error.currentETag && { currentRevision: error.currentETag }),
-          },
-        },
-        { status: error.status, headers },
+    if (error instanceof WeekError)
+      return failure(
+        error.status,
+        error.code,
+        error.message,
+        error.currentETag,
       );
-    }
-    return Response.json(
-      {
-        error: {
-          code: 'WEEK_FAILED',
-          message: 'The week could not be loaded or changed.',
-        },
-      },
-      { status: 500, headers },
+    return failure(
+      500,
+      'WEEK_FAILED',
+      'The week could not be loaded or changed.',
     );
   }
 }

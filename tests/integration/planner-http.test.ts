@@ -222,7 +222,11 @@ test('both household members can plan and shop, with protected stale writes and 
       412,
     );
     assert.equal(etag(stale), planTag);
-    assert.equal((await stale.json()).error.code, 'STALE_REVISION');
+    assert.deepEqual((await stale.json()).error, {
+      code: 'STALE_REVISION',
+      message: 'This plan changed. Reload it before saving.',
+      currentRevision: planTag,
+    });
 
     const finalized = await expectStatus(
       await http(`${weekPath}/finalize`, {
@@ -268,6 +272,20 @@ test('both household members can plan and shop, with protected stale writes and 
     const checkedTag = etag(checked);
     assert.notEqual(checkedTag, initialListTag);
 
+    const invalidPurchase = await expectStatus(
+      await http(itemPath, {
+        method: 'PATCH',
+        cookie: owner,
+        tag: checkedTag,
+        body: { purchased: 'yes' },
+      }),
+      422,
+    );
+    assert.deepEqual((await invalidPurchase.json()).error, {
+      code: 'VALIDATION_FAILED',
+      message: 'Check the shopping list fields and try again.',
+    });
+
     // Separate authenticated client re-opens the list, without any client cache.
     const reloaded = await expectStatus(
       await http(listPath, { cookie: otherMember }),
@@ -287,7 +305,7 @@ test('both household members can plan and shop, with protected stale writes and 
     const { recipe: existing } = await currentRecipe.json();
     const lineId = existing.ingredients[0].id;
     assert.equal(typeof lineId, 'string');
-    await expectStatus(
+    const updatedRecipe = await expectStatus(
       await http(recipePath, {
         method: 'PATCH',
         cookie: otherMember,
@@ -306,6 +324,52 @@ test('both household members can plan and shop, with protected stale writes and 
       }),
       200,
     );
+    const staleRecipe = await expectStatus(
+      await http(recipePath, {
+        method: 'PATCH',
+        cookie: owner,
+        tag: etag(currentRecipe),
+        body: initialRecipe,
+      }),
+      412,
+    );
+    assert.equal(etag(staleRecipe), etag(updatedRecipe));
+    assert.deepEqual((await staleRecipe.json()).error, {
+      code: 'STALE_REVISION',
+      message: 'This recipe changed. Reload it before saving.',
+      currentRevision: etag(updatedRecipe),
+    });
+
+    const ratingsPath = `${recipePath}/ratings`;
+    const ratings = await expectStatus(
+      await http(ratingsPath, { cookie: owner }),
+      200,
+    );
+    const updatedRatings = await expectStatus(
+      await http(ratingsPath, {
+        method: 'PATCH',
+        cookie: owner,
+        tag: etag(ratings),
+        body: { adult: 4 },
+      }),
+      200,
+    );
+    const staleRatings = await expectStatus(
+      await http(ratingsPath, {
+        method: 'PATCH',
+        cookie: otherMember,
+        tag: etag(ratings),
+        body: { adult: 5 },
+      }),
+      412,
+    );
+    assert.equal(etag(staleRatings), etag(updatedRatings));
+    assert.deepEqual((await staleRatings.json()).error, {
+      code: 'STALE_REVISION',
+      message: 'These ratings changed. Reload them before saving.',
+      currentRevision: etag(updatedRatings),
+    });
+
     const changed = await expectStatus(
       await http(listPath, { cookie: owner }),
       200,
@@ -322,7 +386,11 @@ test('both household members can plan and shop, with protected stale writes and 
       412,
     );
     assert.equal(etag(stalePurchase), changedTag);
-    assert.equal((await stalePurchase.json()).error.code, 'STALE_REVISION');
+    assert.deepEqual((await stalePurchase.json()).error, {
+      code: 'STALE_REVISION',
+      message: 'This shopping list changed. Reload it before saving.',
+      currentRevision: changedTag,
+    });
     const { list: changedList }: ShoppingListReply = await changed.json();
     assert.equal(changedList.id, initialList.id);
     assert.equal(changedList.items.length, 1);

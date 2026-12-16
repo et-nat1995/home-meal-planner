@@ -82,21 +82,13 @@ export async function PATCH(request: Request, { params }: Context) {
     if (result.kind === 'not-found') return notFound();
     if (result.kind === 'forbidden') return notAuthorized();
     if (result.kind === 'precondition') {
-      if (result.error.status === 412) {
-        return Response.json(
-          {
-            error: {
-              code: result.error.code,
-              message: 'This recipe changed. Reload it before saving.',
-              currentETag: result.error.currentETag,
-            },
-          },
-          {
-            status: 412,
-            headers: { ...noStoreHeaders, ETag: result.error.currentETag },
-          },
+      if (result.error.status === 412)
+        return failure(
+          412,
+          result.error.code,
+          'This recipe changed. Reload it before saving.',
+          result.error.currentETag,
         );
-      }
       return failure(
         result.error.status,
         result.error.code,

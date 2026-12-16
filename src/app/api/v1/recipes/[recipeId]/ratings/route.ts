@@ -82,18 +82,11 @@ export async function PATCH(request: Request, { params }: Context) {
     if (result.kind === 'forbidden') return notAuthorized();
     if (result.kind === 'precondition') {
       if (result.error.status === 412)
-        return Response.json(
-          {
-            error: {
-              code: result.error.code,
-              message: 'These ratings changed. Reload them before saving.',
-              currentETag: result.error.currentETag,
-            },
-          },
-          {
-            status: 412,
-            headers: { ...noStoreHeaders, ETag: result.error.currentETag },
-          },
+        return failure(
+          412,
+          result.error.code,
+          'These ratings changed. Reload them before saving.',
+          result.error.currentETag,
         );
       return failure(
         result.error.status,

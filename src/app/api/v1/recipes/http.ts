@@ -2,15 +2,10 @@ import { getPool } from '../../../../server/db';
 import { getAuthorizedHousehold } from '../../../../server/household';
 import { getAuth } from '../../../../server/runtime-auth';
 
-export const noStoreHeaders = { 'Cache-Control': 'private, no-store' };
-const maxBodyBytes = 128 * 1024;
+import { failure } from '../api-response';
+export { failure, noStoreHeaders } from '../api-response';
 
-export function failure(status: number, code: string, message: string) {
-  return Response.json(
-    { error: { code, message } },
-    { headers: noStoreHeaders, status },
-  );
-}
+const maxBodyBytes = 128 * 1024;
 
 export function notAuthorized() {
   return failure(

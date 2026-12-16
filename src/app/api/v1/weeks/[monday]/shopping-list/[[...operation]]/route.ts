@@ -14,6 +14,26 @@ import {
   type ShoppingList,
 } from '../../../../../../../server/shopping';
 
+import { failure, noStoreHeaders } from '../../../../api-response';
+
+const errorMessages = {
+  AUTH_REQUIRED: 'Sign in to view the shopping list.',
+  HOUSEHOLD_ACCESS_REQUIRED: 'Household access is required.',
+  ORIGIN_NOT_ALLOWED: 'Edit the shopping list from the meal planner website.',
+  VALIDATION_FAILED: 'Check the shopping list fields and try again.',
+  NOT_FOUND: 'The shopping list or item was not found.',
+  JSON_REQUIRED: 'Shopping list changes must be sent as JSON.',
+  REQUEST_TOO_LARGE: 'The shopping list change is too large.',
+  INVALID_REQUEST: 'The request could not be read. Check the body and headers.',
+  ITEM_REVIEW_REQUIRED:
+    'Resolve this item’s review before changing its status.',
+  NO_PENDING_REVIEW: 'This item no longer has a pending review.',
+  WEEK_READ_ONLY: 'This week is read-only.',
+  LIST_NOT_FINALIZED: 'Finalize the week before editing its shopping list.',
+  PRECONDITION_REQUIRED: 'Send the current shopping list ETag in If-Match.',
+  STALE_REVISION: 'This shopping list changed. Reload it before saving.',
+} as const;
+
 type Context = { params: Promise<{ monday: string; operation?: string[] }> };
 type Obj = Record<string, unknown>;
 type PlanState = {
@@ -23,10 +43,10 @@ type PlanState = {
 class RequestError extends Error {
   constructor(
     readonly status: number,
-    readonly code: string,
+    readonly code: keyof typeof errorMessages,
     readonly etag?: string,
   ) {
-    super(code);
+    super(errorMessages[code]);
   }
 }
 
@@ -36,28 +56,23 @@ function result(body: object, status = 200, etag?: string) {
   return Response.json(body, {
     status,
     headers: {
-      'Cache-Control': 'private, no-store',
+      ...noStoreHeaders,
       ...(etag ? { ETag: etag } : {}),
     },
   });
 }
-function failure(error: unknown) {
+function failureResponse(error: unknown) {
   if (error instanceof RequestError)
-    return result(
-      {
-        error: {
-          code: error.code,
-          ...(error.etag ? { currentRevision: error.etag } : {}),
-        },
-      },
-      error.status,
-      error.etag,
-    );
+    return failure(error.status, error.code, error.message, error.etag);
   console.error(
     'Shopping-list request failed',
     error instanceof Error ? error.name : 'unknown',
   );
-  return result({ error: { code: 'INTERNAL_ERROR' } }, 500);
+  return failure(
+    500,
+    'INTERNAL_ERROR',
+    'The shopping list request could not be completed.',
+  );
 }
 function invalid(): never {
   throw new RequestError(422, 'VALIDATION_FAILED');
@@ -422,7 +437,7 @@ export async function GET(request: Request, context: Context) {
       client.release();
     }
   } catch (error) {
-    return failure(error);
+    return failureResponse(error);
   }
 }
 
@@ -490,7 +505,7 @@ async function write(request: Request, context: Context) {
       client.release();
     }
   } catch (error) {
-    return failure(error);
+    return failureResponse(error);
   }
 }
 export const POST = write;
