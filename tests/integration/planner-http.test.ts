@@ -107,7 +107,7 @@ type ShoppingListReply = {
   list: { id: string; items: ShoppingItem[] };
 };
 
-test('both household members can plan and shop, with protected stale writes and review after a recipe change', async () => {
+test('both household members can plan and shop, with protected stale writes and review after a recipe change', async (t) => {
   const pool = new Pool({ connectionString: databaseUrl });
   try {
     await pool.query(
@@ -407,6 +407,158 @@ test('both household members can plan and shop, with protected stale writes and 
         ({ snapshot }) => snapshot.decisions.purchased,
       ),
       'the old purchase is preserved only as inactive context',
+    );
+    await t.test(
+      'reconciliation failure rolls back recipe, plan and list',
+      async () => {
+        const paths = [recipePath, weekPath, listPath];
+        async function snapshot() {
+          return Promise.all(
+            paths.map(async (path) => {
+              const response = await expectStatus(
+                await http(path, { cookie: owner }),
+                200,
+              );
+              return { tag: etag(response), body: await response.json() };
+            }),
+          );
+        }
+        const before = await snapshot();
+        const revisionCount = async () =>
+          (
+            await pool.query(
+              'SELECT count(*) FROM recipe_revisions WHERE household_id = $1 AND recipe_id = $2',
+              [householdId, recipe.id],
+            )
+          ).rows[0].count;
+        const versions = await revisionCount();
+        await pool.query(`
+        CREATE FUNCTION planner_test_reconcile_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          RAISE EXCEPTION 'Synthetic reconciliation failure';
+        END;
+        $$;
+        CREATE TRIGGER planner_test_reconcile_failure
+        BEFORE INSERT OR UPDATE OR DELETE ON shopping_items
+        FOR EACH ROW WHEN (pg_trigger_depth() = 0)
+        EXECUTE FUNCTION planner_test_reconcile_failure();
+      `);
+        try {
+          const failed = await expectStatus(
+            await http(recipePath, {
+              method: 'PATCH',
+              cookie: owner,
+              tag: before[0].tag,
+              body: {
+                title: 'Must not be saved',
+                ingredients: [
+                  {
+                    rawText: '2 cups sugar',
+                    amount: amount('2'),
+                    unitCode: 'cup',
+                    originalUnit: 'cup',
+                    ingredientName: 'sugar',
+                  },
+                ],
+                steps: ['Mix.'],
+              },
+            }),
+            500,
+          );
+          assert.equal((await failed.json()).error.code, 'RECIPE_SAVE_FAILED');
+        } finally {
+          await pool.query(`
+          DROP TRIGGER planner_test_reconcile_failure ON shopping_items;
+          DROP FUNCTION planner_test_reconcile_failure();
+        `);
+        }
+        assert.deepEqual(await snapshot(), before);
+        assert.equal(await revisionCount(), versions);
+      },
+    );
+
+    await t.test(
+      'cutoff makes a week read-only and pins its historical recipe',
+      async () => {
+        const previousMonday = new Date(`${monday}T00:00:00Z`);
+        previousMonday.setUTCDate(previousMonday.getUTCDate() - 21);
+        const past = previousMonday.toISOString().slice(0, 10);
+        const editable = await expectStatus(
+          await http(weekPath, { cookie: owner }),
+          200,
+        );
+        const latest = await expectStatus(
+          await http(recipePath, { cookie: owner }),
+          200,
+        );
+        const week = await editable.json();
+        const { recipe: latestRecipe } = await latest.json();
+        assert.equal(week.canEdit, true);
+        assert.equal(week.days[0].editable, true);
+        const beforeCutoff = await expectStatus(
+          await http(`${weekPath}/slots/${week.days[1].date}/dinner`, {
+            method: 'PUT',
+            cookie: owner,
+            tag: etag(editable),
+            body: { kind: 'note', text: 'Saved before cutoff' },
+          }),
+          200,
+        );
+        const originalDinner = (await beforeCutoff.json()).days[0].dinner;
+
+        // Move the synthetic week to a past Monday, preserving its schema-required
+        // local midnight cutoff and its existing plan/recipe/list relationships.
+        await pool.query(
+          `UPDATE week_plans
+        SET week_start = $3::date,
+            editable_until = ($3::date + 7)::timestamp AT TIME ZONE time_zone,
+            finalized_at = ($3::date + 6)::timestamp AT TIME ZONE time_zone
+        WHERE household_id = $1 AND week_start = $2::date`,
+          [householdId, monday, past],
+        );
+        const historicalPath = `/api/v1/weeks/${past}`;
+        const blocked = await expectStatus(
+          await http(`${historicalPath}/slots/${past}/dinner`, {
+            method: 'PUT',
+            cookie: owner,
+            tag: etag(beforeCutoff),
+            body: { kind: 'note', text: 'Must not be saved after cutoff' },
+          }),
+          409,
+        );
+        assert.equal((await blocked.json()).error.code, 'WEEK_READ_ONLY');
+        const historical = await expectStatus(
+          await http(historicalPath, { cookie: owner }),
+          200,
+        );
+        const historicalTag = etag(historical);
+        const historicalPlan = await historical.json();
+        assert.equal(historicalPlan.mode, 'historical');
+        assert.equal(historicalPlan.days[0].editable, false);
+        assert.deepEqual(historicalPlan.days[0].dinner, originalDinner);
+        const patched = await expectStatus(
+          await http(recipePath, {
+            method: 'PATCH',
+            cookie: owner,
+            tag: etag(latest),
+            body: {
+              ...initialRecipe,
+              title: 'New library title',
+              steps: ['New steps.'],
+            },
+          }),
+          200,
+        );
+        const { recipe: newRecipe } = await patched.json();
+        assert.equal(newRecipe.revision, latestRecipe.revision + 1);
+        assert.equal(newRecipe.title, 'New library title');
+        const reloadedWeek = await expectStatus(
+          await http(historicalPath, { cookie: owner }),
+          200,
+        );
+        assert.equal(etag(reloadedWeek), historicalTag);
+        assert.deepEqual(await reloadedWeek.json(), historicalPlan);
+      },
     );
   } finally {
     await pool.end();
