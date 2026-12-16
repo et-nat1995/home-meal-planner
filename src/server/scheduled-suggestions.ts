@@ -73,7 +73,11 @@ export async function runDueDraft(
         status = 'succeeded';
         detail = 'Filled ' + filled + ' untouched dinner slot(s).';
       }
-    } catch {
+    } catch (error) {
+      console.error(
+        'Scheduled meal draft generation failed for ' + weekStart,
+        error,
+      );
       await client.query('ROLLBACK TO SAVEPOINT generate_draft');
       status = 'failed';
       // Never store recipe contents or raw database errors in job logs.

@@ -14,9 +14,10 @@ async function main() {
         const outcome = await runDueDraft(pool, household.id);
         console.log(JSON.stringify({ household: index + 1, ...outcome }));
         if (outcome.status === 'failed') process.exitCode = 1;
-      } catch {
+      } catch (error) {
         console.error(
           'Could not check due meal drafts for household ' + (index + 1) + '.',
+          error,
         );
         process.exitCode = 1;
       }
