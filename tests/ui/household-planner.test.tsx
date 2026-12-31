@@ -29,6 +29,7 @@ test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off
   let assigned = false;
   let finalized = false;
   let purchased = false;
+  let listRevision = '"list-1"';
   let planRevision = '"plan-1"';
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
@@ -91,8 +92,9 @@ test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off
     }
     const listPath = weekPath + '/shopping-list';
     if (url === listPath + '/items/flour' && method === 'PATCH') {
-      assert.equal(new Headers(init?.headers).get('if-match'), '"list-1"');
+      assert.equal(new Headers(init?.headers).get('if-match'), listRevision);
       purchased = JSON.parse(String(init?.body)).purchased;
+      listRevision = '"list-2"';
       return json({});
     }
     if (url === listPath)
@@ -102,7 +104,7 @@ test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off
               mode: 'finalized',
               list: {
                 id: 'list',
-                revision: purchased ? '"list-2"' : '"list-1"',
+                revision: listRevision,
                 removedReviews: [],
                 items: [
                   {
@@ -198,6 +200,22 @@ test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off
     );
     assert.ok(
       calls.includes('PATCH ' + weekPath + '/shopping-list/items/flour'),
+    );
+    // The other shopper unticks it; returning to the page shows that, and the
+    // next tap carries the new revision, so it is not refused.
+    purchased = false;
+    listRevision = '"list-3"';
+    Object.defineProperty(document, 'hidden', {
+      value: false,
+      configurable: true,
+    });
+    document.dispatchEvent(new dom.window.Event('visibilitychange'));
+    await waitFor(() =>
+      assert.equal((checkbox as HTMLInputElement).checked, false),
+    );
+    await user.click(checkbox);
+    await waitFor(() =>
+      assert.equal((checkbox as HTMLInputElement).checked, true),
     );
   } finally {
     cleanup();
