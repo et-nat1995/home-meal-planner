@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { Pool, type PoolClient } from 'pg';
-import { reconcileShoppingList } from '../../src/server/shopping';
+import {
+  reconcileShoppingList,
+  rememberCategory,
+} from '../../src/server/shopping';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -317,6 +320,24 @@ test(
         await reconcileShoppingList(client, householdId, weekId),
         list,
       );
+
+      // One item has a stored ingredient and the other only recipe text.
+      for (const [item, category] of [
+        [volume, 'carb'],
+        [count, 'protein'],
+      ] as const)
+        await rememberCategory(
+          client,
+          householdId,
+          list.id,
+          item!.id,
+          category,
+        );
+      const sorted = await reconcileShoppingList(client, householdId, weekId);
+      const later = (id: string) => sorted.items.find((item) => item.id === id);
+      assert.equal(later(volume!.id)?.category, 'carb');
+      assert.equal(later(count!.id)?.category, 'protein');
+      assert.equal(later(volume!.id)?.review, null);
     } finally {
       await client.query('ROLLBACK');
       client.release();

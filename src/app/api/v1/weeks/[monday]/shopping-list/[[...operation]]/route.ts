@@ -5,6 +5,7 @@ import {
   categories,
   readShoppingList,
   reducedAmount,
+  rememberCategory,
   type Amount,
   type Category,
   type Decisions,
@@ -166,6 +167,11 @@ async function saveDecisions(
       next.overrideCategory,
     ],
   );
+  if (
+    next.overrideCategory &&
+    next.overrideCategory !== decisions.overrideCategory
+  )
+    await rememberCategory(client, ...scope, next.overrideCategory);
   return true;
 }
 
