@@ -8,6 +8,8 @@ type Candidate = {
   version: number;
   adult?: number | null;
   kids?: boolean | null;
+  /** Planned in the two weeks before this one. */
+  recent?: boolean;
 };
 type Slot = { dayOffset: number; recipeId: string | null };
 type Membership = { householdId: string; personId: string };
@@ -18,7 +20,8 @@ function preference(candidate: Candidate) {
   const adult = candidate.adult;
   const adultPreference = adult == null || adult === 3 ? 0 : adult > 3 ? 1 : -1;
   const kidsPreference = candidate.kids == null ? 0 : candidate.kids ? 1 : -1;
-  return adultPreference + kidsPreference;
+  // A recent favorite drops below unrated recipes, but stays above disliked ones.
+  return adultPreference + kidsPreference - (candidate.recent ? 3 : 0);
 }
 
 export function selectDinnerSuggestions(
@@ -92,11 +95,17 @@ export async function addToDraft(
     [householdId, weekStart],
   );
   const candidates = await client.query<Candidate>(
-    `SELECT r.id, r.current_version AS version, rt.adult, rt.kids
+    `SELECT r.id, r.current_version AS version, rt.adult, rt.kids,
+            EXISTS (
+              SELECT 1 FROM plan_slots s
+                JOIN week_plans w ON (w.household_id,w.id)=(s.household_id,s.plan_id)
+               WHERE (s.household_id,s.recipe_id)=(r.household_id,r.id)
+                 AND w.week_start >= $2::date - 14 AND w.week_start < $2::date
+            ) AS recent
        FROM recipes r
        LEFT JOIN recipe_ratings rt ON (rt.household_id,rt.recipe_id)=(r.household_id,r.id)
       WHERE r.household_id=$1 AND r.archived_at IS NULL`,
-    [householdId],
+    [householdId, weekStart],
   );
   const picks = selectDinnerSuggestions(weekStart, rows.rows, candidates.rows);
   if (!picks.length) return 0;

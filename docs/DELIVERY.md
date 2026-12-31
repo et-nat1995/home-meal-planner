@@ -12,7 +12,7 @@
 
 - Household time zone and cutoff are pinned when a week is created. Earlier weeks stay read-only.
 - A draft has no editable list. A finalized editable week has one persisted list; shopping history is not exposed.
-- Ratings are shared household choices, not per-person votes. Adult 4–5 and kids “yes” prefer a recipe; adult 1–2 and kids “no” lower priority; adult 3 and missing values do not change priority. A stable week-based tie-breaker avoids random retries. Suggestions never fill a deliberately cleared slot.
+- Ratings are shared household choices, not per-person votes. Adult 4–5 and kids “yes” prefer a recipe; adult 1–2 and kids “no” lower priority; adult 3 and missing values do not change priority. A recipe planned in the previous two weeks drops below unrated recipes, but stays above disliked ones. A stable week-based tie-breaker avoids random retries. Suggestions never fill a deliberately cleared slot.
 - The optional host command uses the household's Sunday noon as the due time and catches up on Monday–Saturday if a run was missed. The operator must configure a timer, review failed outcomes, and test restart behavior on the Pi. The app does not silently draft when a member loads a page.
 - The calendar labels Shabbat and major holidays. No times, minor/modern calendar settings UI, or automatic meal restrictions are inferred.
 
