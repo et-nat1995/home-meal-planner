@@ -6,21 +6,16 @@ import {
   MAX_RECIPE_QUERY_LENGTH,
   parseManualRecipe,
 } from '../../../../server/recipes';
-import {
-  authorizedHousehold,
-  failure,
-  isConfiguredOrigin,
-  noStoreHeaders,
-  notAuthorized,
-  readJson,
-} from '../request';
+import { failure, noStoreHeaders } from '../api-response';
+import { accessRequired, readJson, requireMember } from '../request';
 
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   try {
-    const { pool, member } = await authorizedHousehold(request);
-    if (!member) return notAuthorized();
+    const access = await requireMember(request, false);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
 
     const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
     if (query.length > MAX_RECIPE_QUERY_LENGTH || query.includes('\0')) {
@@ -44,14 +39,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    if (!isConfiguredOrigin(request))
-      return failure(
-        403,
-        'INVALID_ORIGIN',
-        'Create recipes from the meal planner website.',
-      );
-    const { pool, member } = await authorizedHousehold(request);
-    if (!member) return notAuthorized();
+    const access = await requireMember(request, true);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
     const body = await readJson(request);
     if (body instanceof Response) return body;
     const input = parseManualRecipe(body.data);
@@ -62,7 +52,7 @@ export async function POST(request: Request) {
         'Enter a title, one or more ingredient lines, and one or more steps within the form limits.',
       );
     const recipe = await createHouseholdRecipe(pool, member, input);
-    if (!recipe) return notAuthorized();
+    if (!recipe) return accessRequired();
     return Response.json(
       { recipe },
       {

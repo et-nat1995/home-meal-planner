@@ -6,16 +6,11 @@ import {
   patchRecipeRatings,
   type RecipeRatings,
 } from '../../../../../../server/recipes';
-import {
-  authorizedHousehold,
-  failure,
-  isConfiguredOrigin,
-  noStoreHeaders,
-  notAuthorized,
-  readJson,
-} from '../../../request';
+import { failure, noStoreHeaders } from '../../../api-response';
+import { accessRequired, readJson, requireMember } from '../../../request';
 
 export const runtime = 'nodejs';
+
 type Context = { params: Promise<{ recipeId: string }> };
 
 function notFound() {
@@ -34,8 +29,9 @@ function ratingResponse(recipeId: string, ratings: RecipeRatings) {
 
 export async function GET(request: Request, { params }: Context) {
   try {
-    const { pool, member } = await authorizedHousehold(request);
-    if (!member) return notAuthorized();
+    const access = await requireMember(request, false);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
     const { recipeId } = await params;
     if (!isRecipeUuid(recipeId)) return notFound();
     const ratings = await getRecipeRatings(pool, member, recipeId);
@@ -51,14 +47,9 @@ export async function GET(request: Request, { params }: Context) {
 
 export async function PATCH(request: Request, { params }: Context) {
   try {
-    if (!isConfiguredOrigin(request))
-      return failure(
-        403,
-        'INVALID_ORIGIN',
-        'Edit ratings from the meal planner website.',
-      );
-    const { pool, member } = await authorizedHousehold(request);
-    if (!member) return notAuthorized();
+    const access = await requireMember(request, true);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
     const { recipeId } = await params;
     if (!isRecipeUuid(recipeId)) return notFound();
     const body = await readJson(request);
@@ -79,7 +70,7 @@ export async function PATCH(request: Request, { params }: Context) {
     );
     if (result.kind === 'ok') return ratingResponse(recipeId, result.ratings);
     if (result.kind === 'not-found') return notFound();
-    if (result.kind === 'forbidden') return notAuthorized();
+    if (result.kind === 'forbidden') return accessRequired();
     if (result.kind === 'precondition') {
       if (result.error.status === 412)
         return failure(

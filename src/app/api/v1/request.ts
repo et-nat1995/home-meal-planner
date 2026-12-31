@@ -1,36 +1,39 @@
 import { getPool } from '../../../server/db';
 import { getAuthorizedHousehold } from '../../../server/household';
 import { getAuth } from '../../../server/runtime-auth';
-
 import { failure } from './api-response';
-export { failure, noStoreHeaders } from './api-response';
 
-const maxBodyBytes = 128 * 1024;
-
-export function notAuthorized() {
+export function accessRequired() {
   return failure(
-    401,
+    403,
     'HOUSEHOLD_ACCESS_REQUIRED',
-    'Sign in as an authorized household member.',
+    'Household access is required.',
   );
 }
 
-export function isConfiguredOrigin(request: Request) {
-  const configuredUrl = process.env.BETTER_AUTH_URL;
-  if (!configuredUrl) throw new Error('Recipe origin is not configured');
-  return request.headers.get('origin') === new URL(configuredUrl).origin;
-}
-
-export async function authorizedHousehold(request: Request) {
+/** Every route starts here: the page origin of a change, session, membership. */
+export async function requireMember(request: Request, change: boolean) {
   const pool = getPool();
-  return {
-    pool,
-    member: await getAuthorizedHousehold(getAuth(), pool, request.headers),
-  };
+  const auth = getAuth();
+  if (
+    change &&
+    request.headers.get('origin') !==
+      new URL(process.env.BETTER_AUTH_URL!).origin
+  )
+    return failure(
+      403,
+      'ORIGIN_REJECTED',
+      'Make changes from the meal planner website.',
+    );
+  const member = await getAuthorizedHousehold(auth, pool, request.headers);
+  if (member) return { pool, member };
+  return (await auth.api.getSession({ headers: request.headers }))
+    ? accessRequired()
+    : failure(401, 'SESSION_REQUIRED', 'Sign in first.');
 }
 
 /** Read at most the permitted number of bytes, including for chunked requests. */
-async function readRecipeBody(request: Request): Promise<unknown> {
+async function readBody(request: Request, maxBytes: number): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) throw new SyntaxError();
   let bytes = 0;
@@ -41,18 +44,19 @@ async function readRecipeBody(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > maxBodyBytes) throw new RangeError();
+      if (bytes > maxBytes) throw new RangeError();
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode());
   } finally {
-    if (bytes > maxBodyBytes) void reader.cancel().catch(() => {});
+    if (bytes > maxBytes) void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
 
 export async function readJson(
   request: Request,
+  maxBytes = 128 * 1024,
 ): Promise<{ data: unknown } | Response> {
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
@@ -61,13 +65,13 @@ export async function readJson(
     return failure(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
-      'Recipe details must be sent as JSON.',
+      'Changes must be sent as JSON.',
     );
   try {
-    return { data: await readRecipeBody(request) };
+    return { data: await readBody(request, maxBytes) };
   } catch (error) {
     return error instanceof RangeError
-      ? failure(413, 'REQUEST_TOO_LARGE', 'Recipe details are too large.')
-      : failure(400, 'INVALID_REQUEST', 'Recipe details could not be read.');
+      ? failure(413, 'REQUEST_TOO_LARGE', 'This change is too large.')
+      : failure(400, 'INVALID_REQUEST', 'This change could not be read.');
   }
 }
