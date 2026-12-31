@@ -13,7 +13,7 @@ import {
   noStoreHeaders,
   notAuthorized,
   readJson,
-} from '../http';
+} from '../../request';
 
 export const runtime = 'nodejs';
 

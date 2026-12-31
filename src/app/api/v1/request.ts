@@ -1,9 +1,9 @@
-import { getPool } from '../../../../server/db';
-import { getAuthorizedHousehold } from '../../../../server/household';
-import { getAuth } from '../../../../server/runtime-auth';
+import { getPool } from '../../../server/db';
+import { getAuthorizedHousehold } from '../../../server/household';
+import { getAuth } from '../../../server/runtime-auth';
 
-import { failure } from '../api-response';
-export { failure, noStoreHeaders } from '../api-response';
+import { failure } from './api-response';
+export { failure, noStoreHeaders } from './api-response';
 
 const maxBodyBytes = 128 * 1024;
 
