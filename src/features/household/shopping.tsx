@@ -202,18 +202,21 @@ function ShoppingRow({
             />{' '}
             On hand
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={decisions.excluded}
-              disabled={busy}
-              onChange={(event) =>
-                void send(itemPath, 'PATCH', { excluded: event.target.checked })
-              }
-            />{' '}
-            Excluded
-          </label>
-          {item.kind === 'manual' && (
+          {item.kind === 'calculated' ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={decisions.excluded}
+                disabled={busy}
+                onChange={(event) =>
+                  void send(itemPath, 'PATCH', {
+                    excluded: event.target.checked,
+                  })
+                }
+              />{' '}
+              Excluded
+            </label>
+          ) : (
             <button
               className="workspaceButton"
               disabled={busy}
