@@ -6,7 +6,7 @@ import {
   patchRecipeRatings,
   type RecipeRatings,
 } from '../../../../../../server/recipes';
-import { failure, noStoreHeaders } from '../../../api-response';
+import { crash, failure, noStoreHeaders } from '../../../api-response';
 import { accessRequired, readJson, requireMember } from '../../../request';
 
 export const runtime = 'nodejs';
@@ -36,9 +36,9 @@ export async function GET(request: Request, { params }: Context) {
     if (!isRecipeUuid(recipeId)) return notFound();
     const ratings = await getRecipeRatings(pool, member, recipeId);
     return ratings ? ratingResponse(recipeId, ratings) : notFound();
-  } catch {
-    return failure(
-      500,
+  } catch (error) {
+    return crash(
+      error,
       'RATINGS_UNAVAILABLE',
       'Recipe ratings are temporarily unavailable.',
     );
@@ -90,9 +90,9 @@ export async function PATCH(request: Request, { params }: Context) {
       'RECIPE_ARCHIVED',
       'Archived recipe ratings are read-only.',
     );
-  } catch {
-    return failure(
-      500,
+  } catch (error) {
+    return crash(
+      error,
       'RATINGS_SAVE_FAILED',
       'Recipe ratings could not be saved.',
     );

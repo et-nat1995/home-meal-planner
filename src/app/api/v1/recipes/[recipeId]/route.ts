@@ -6,7 +6,7 @@ import {
   parseRecipePatch,
   patchHouseholdRecipe,
 } from '../../../../../server/recipes';
-import { failure, noStoreHeaders } from '../../api-response';
+import { crash, failure, noStoreHeaders } from '../../api-response';
 import { accessRequired, readJson, requireMember } from '../../request';
 
 export const runtime = 'nodejs';
@@ -36,9 +36,9 @@ export async function GET(request: Request, { params }: Context) {
     if (!isRecipeUuid(recipeId)) return notFound();
     const recipe = await getHouseholdRecipe(pool, member, recipeId);
     return recipe ? recipeResponse(recipe) : notFound();
-  } catch {
-    return failure(
-      500,
+  } catch (error) {
+    return crash(
+      error,
       'RECIPES_UNAVAILABLE',
       'Stored recipes are temporarily unavailable.',
     );
@@ -93,6 +93,6 @@ export async function PATCH(request: Request, { params }: Context) {
         'VALIDATION_FAILED',
         'This recipe contains an unknown ingredient or line.',
       );
-    return failure(500, 'RECIPE_SAVE_FAILED', 'The recipe could not be saved.');
+    return crash(error, 'RECIPE_SAVE_FAILED', 'The recipe could not be saved.');
   }
 }

@@ -6,7 +6,7 @@ import {
   MAX_RECIPE_QUERY_LENGTH,
   parseManualRecipe,
 } from '../../../../server/recipes';
-import { failure, noStoreHeaders } from '../api-response';
+import { crash, failure, noStoreHeaders } from '../api-response';
 import { accessRequired, readJson, requireMember } from '../request';
 
 export const runtime = 'nodejs';
@@ -28,9 +28,9 @@ export async function GET(request: Request) {
     return Response.json(await listHouseholdRecipes(pool, member, query), {
       headers: noStoreHeaders,
     });
-  } catch {
-    return failure(
-      500,
+  } catch (error) {
+    return crash(
+      error,
       'RECIPES_UNAVAILABLE',
       'Stored recipes are temporarily unavailable.',
     );
@@ -71,6 +71,6 @@ export async function POST(request: Request) {
         'VALIDATION_FAILED',
         'This recipe contains an unknown ingredient or line.',
       );
-    return failure(500, 'RECIPE_SAVE_FAILED', 'The recipe could not be saved.');
+    return crash(error, 'RECIPE_SAVE_FAILED', 'The recipe could not be saved.');
   }
 }

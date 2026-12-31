@@ -1,5 +1,5 @@
 import { WeekError, type Week } from '../../../../../server/weeks';
-import { failure, noStoreHeaders } from '../../api-response';
+import { crash, failure, noStoreHeaders } from '../../api-response';
 import { requireMember } from '../../request';
 
 type Access = Exclude<Awaited<ReturnType<typeof requireMember>>, Response>;
@@ -28,8 +28,8 @@ export async function handleWeek(
         error.message,
         error.currentETag,
       );
-    return failure(
-      500,
+    return crash(
+      error,
       'WEEK_FAILED',
       'The week could not be loaded or changed.',
     );

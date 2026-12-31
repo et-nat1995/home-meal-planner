@@ -11,7 +11,7 @@ import {
   type ShoppingList,
 } from '../../../../../../../server/shopping';
 import { parseMonday, WeekError } from '../../../../../../../server/weeks';
-import { failure, noStoreHeaders } from '../../../../api-response';
+import { crash, failure, noStoreHeaders } from '../../../../api-response';
 import { readJson, requireMember } from '../../../../request';
 
 const errorMessages = {
@@ -54,12 +54,8 @@ function result(body: object, status = 200, etag?: string) {
 function failureResponse(error: unknown) {
   if (error instanceof WeekError)
     return failure(error.status, error.code, error.message, error.currentETag);
-  console.error(
-    'Shopping-list request failed',
-    error instanceof Error ? error.name : 'unknown',
-  );
-  return failure(
-    500,
+  return crash(
+    error,
     'INTERNAL_ERROR',
     'The shopping list request could not be completed.',
   );
