@@ -92,7 +92,7 @@ function parseDate(input: string): Date {
   );
 }
 
-function parseMonday(input: string): Date {
+export function parseMonday(input: string): Date {
   const date = parseDate(input);
   if (date.getUTCDay() !== 1)
     throw new WeekError(

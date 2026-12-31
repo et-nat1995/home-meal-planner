@@ -3,6 +3,8 @@ import { getAuthorizedHousehold } from '../../../server/household';
 import { getAuth } from '../../../server/runtime-auth';
 import { failure } from './api-response';
 
+const maxBodyBytes = 128 * 1024;
+
 export function accessRequired() {
   return failure(
     403,
@@ -33,7 +35,7 @@ export async function requireMember(request: Request, change: boolean) {
 }
 
 /** Read at most the permitted number of bytes, including for chunked requests. */
-async function readBody(request: Request, maxBytes: number): Promise<unknown> {
+async function readBody(request: Request): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) throw new SyntaxError();
   let bytes = 0;
@@ -44,19 +46,18 @@ async function readBody(request: Request, maxBytes: number): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > maxBytes) throw new RangeError();
+      if (bytes > maxBodyBytes) throw new RangeError();
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode());
   } finally {
-    if (bytes > maxBytes) void reader.cancel().catch(() => {});
+    if (bytes > maxBodyBytes) void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
 
 export async function readJson(
   request: Request,
-  maxBytes = 128 * 1024,
 ): Promise<{ data: unknown } | Response> {
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
@@ -68,7 +69,7 @@ export async function readJson(
       'Changes must be sent as JSON.',
     );
   try {
-    return { data: await readBody(request, maxBytes) };
+    return { data: await readBody(request) };
   } catch (error) {
     return error instanceof RangeError
       ? failure(413, 'REQUEST_TOO_LARGE', 'This change is too large.')
