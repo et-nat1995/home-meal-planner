@@ -1,6 +1,10 @@
 import type { Pool, PoolClient } from 'pg';
 import { revisionTag } from '../contracts/revision';
-import { normalizeRequirement, reducedAmount } from './ingredient-requirement';
+import {
+  normalizeRequirement,
+  readableVolume,
+  reducedAmount,
+} from './ingredient-requirement';
 export { reducedAmount } from './ingredient-requirement';
 
 type Queryable = Pool | PoolClient;
@@ -470,6 +474,8 @@ export async function reconcileShoppingList(
   }[] = [];
   let changed = updatedContributions;
   for (const group of groups.values()) {
+    if (group.amount)
+      Object.assign(group, readableVolume(group.amount, group.unit));
     const prior = oldByGroup.get(key(group.ids));
     const predecessors = prior
       ? [prior]
