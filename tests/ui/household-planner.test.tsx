@@ -141,6 +141,14 @@ test('the signed-in UI creates a recipe, plans dinner, finalizes, and checks off
     await user.click(screen.getByRole('button', { name: /recipe library/i }));
     await user.click(screen.getByRole('button', { name: 'Add recipe' }));
     await user.type(screen.getByLabelText('Recipe title'), 'Bread');
+    await user.click(screen.getByRole('button', { name: /weekly plan/i }));
+    assert.equal(screen.queryByRole('button', { name: 'Save recipe' }), null);
+    await user.click(screen.getByRole('button', { name: /recipe library/i }));
+    assert.equal(
+      (screen.getByLabelText('Recipe title') as HTMLInputElement).value,
+      'Bread',
+      'switching tabs keeps an unsaved recipe',
+    );
     await user.type(
       screen.getByLabelText('Original ingredient text'),
       '1 1/2 cups flour',
