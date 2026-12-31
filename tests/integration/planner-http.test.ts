@@ -194,6 +194,15 @@ test('both household members can plan and shop, with protected stale writes and 
       await http(slotPath, { method: 'PUT', cookie: owner, body: assignment }),
       428,
     );
+    await expectStatus(
+      await http(slotPath, {
+        method: 'PUT',
+        cookie: owner,
+        tag: originalTag,
+        body: { kind: 'note', text: 'x'.repeat(200_000) },
+      }),
+      413,
+    );
     const assigned = await expectStatus(
       await http(slotPath, {
         method: 'PUT',
