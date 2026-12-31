@@ -24,7 +24,8 @@ export type RecipeCollection = {
   hasMore: boolean;
 };
 
-const PAGE_SIZE = 50;
+// The dinner picker uses this list, so it must cover a whole family library.
+const PAGE_SIZE = 500;
 export const MAX_RECIPE_QUERY_LENGTH = 120;
 
 export async function listHouseholdRecipes(

@@ -167,7 +167,7 @@ export function RecipeEditor({
             Original ingredient text
             <input
               value={ingredient.rawText}
-              maxLength={500}
+              maxLength={300}
               onChange={(event) => {
                 const rawText = event.target.value;
                 updateRow(key, (row) => ({
