@@ -1,8 +1,5 @@
 import type { PoolClient } from 'pg';
 import { requireRevision } from '../../../../../../../contracts/revision';
-import { getPool } from '../../../../../../../server/db';
-import { getAuthorizedHousehold } from '../../../../../../../server/household';
-import { getAuth } from '../../../../../../../server/runtime-auth';
 import {
   bumpShoppingRevision,
   categories,
@@ -13,18 +10,15 @@ import {
   type Decisions,
   type ShoppingList,
 } from '../../../../../../../server/shopping';
-
-import { failure, noStoreHeaders } from '../../../../api-response';
+import { parseMonday, WeekError } from '../../../../../../../server/weeks';
+import { crash, failure, noStoreHeaders } from '../../../../api-response';
+import { readJson, requireMember } from '../../../../request';
 
 const errorMessages = {
-  AUTH_REQUIRED: 'Sign in to view the shopping list.',
   HOUSEHOLD_ACCESS_REQUIRED: 'Household access is required.',
-  ORIGIN_NOT_ALLOWED: 'Edit the shopping list from the meal planner website.',
   VALIDATION_FAILED: 'Check the shopping list fields and try again.',
   NOT_FOUND: 'The shopping list or item was not found.',
-  JSON_REQUIRED: 'Shopping list changes must be sent as JSON.',
-  REQUEST_TOO_LARGE: 'The shopping list change is too large.',
-  INVALID_REQUEST: 'The request could not be read. Check the body and headers.',
+  INVALID_REQUEST: 'The request headers could not be read.',
   ITEM_REVIEW_REQUIRED:
     'Resolve this item’s review before changing its status.',
   NO_PENDING_REVIEW: 'This item no longer has a pending review.',
@@ -40,13 +34,9 @@ type PlanState = {
   id: string | null;
   mode: 'draft' | 'historical' | 'finalized';
 };
-class RequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: keyof typeof errorMessages,
-    readonly etag?: string,
-  ) {
-    super(errorMessages[code]);
+class RequestError extends WeekError {
+  constructor(status: number, code: keyof typeof errorMessages, etag?: string) {
+    super(status, code, errorMessages[code], etag);
   }
 }
 
@@ -62,14 +52,10 @@ function result(body: object, status = 200, etag?: string) {
   });
 }
 function failureResponse(error: unknown) {
-  if (error instanceof RequestError)
-    return failure(error.status, error.code, error.message, error.etag);
-  console.error(
-    'Shopping-list request failed',
-    error instanceof Error ? error.name : 'unknown',
-  );
-  return failure(
-    500,
+  if (error instanceof WeekError)
+    return failure(error.status, error.code, error.message, error.currentETag);
+  return crash(
+    error,
     'INTERNAL_ERROR',
     'The shopping list request could not be completed.',
   );
@@ -81,59 +67,9 @@ function notFound(): never {
   throw new RequestError(404, 'NOT_FOUND');
 }
 
-function validMonday(monday: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(monday) || monday.startsWith('0000'))
-    invalid();
-  const date = new Date(`${monday}T00:00:00Z`);
-  if (
-    Number.isNaN(date.valueOf()) ||
-    date.toISOString().slice(0, 10) !== monday ||
-    date.getUTCDay() !== 1
-  )
-    invalid();
-}
 const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 function isObject(value: unknown): value is Obj {
   return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-async function bodyOf(request: Request): Promise<Obj> {
-  if (
-    !/^application\/json(?:\s*;|$)/i.test(
-      request.headers.get('content-type') ?? '',
-    )
-  )
-    throw new RequestError(415, 'JSON_REQUIRED');
-  if (Number(request.headers.get('content-length')) > 16_384)
-    throw new RequestError(413, 'REQUEST_TOO_LARGE');
-  let value: unknown;
-  const reader = request.body?.getReader();
-  const decoder = new TextDecoder();
-  let size = 0;
-  let text = '';
-  if (reader) {
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > 16_384) {
-          await reader.cancel();
-          throw new RequestError(413, 'REQUEST_TOO_LARGE');
-        }
-        text += decoder.decode(value, { stream: true });
-      }
-      text += decoder.decode();
-    } finally {
-      reader.releaseLock();
-    }
-  }
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new RequestError(400, 'INVALID_REQUEST');
-  }
-  if (!isObject(value)) invalid();
-  return value;
 }
 function fields(body: Obj, allowed: string[]) {
   if (
@@ -188,24 +124,6 @@ async function lookupPlan(
   );
   if (!state) notFound();
   return state;
-}
-
-async function authorized(request: Request) {
-  const pool = getPool(),
-    auth = getAuth();
-  const member = await getAuthorizedHousehold(auth, pool, request.headers);
-  if (!member) {
-    if (await auth.api.getSession({ headers: request.headers }))
-      throw new RequestError(403, 'HOUSEHOLD_ACCESS_REQUIRED');
-    throw new RequestError(401, 'AUTH_REQUIRED');
-  }
-  return { pool, member };
-}
-
-function ensureOrigin(request: Request) {
-  const base = process.env.BETTER_AUTH_URL;
-  if (!base || request.headers.get('origin') !== new URL(base).origin)
-    throw new RequestError(403, 'ORIGIN_NOT_ALLOWED');
 }
 
 async function saveDecisions(
@@ -411,8 +329,10 @@ async function command(
 export async function GET(request: Request, context: Context) {
   try {
     const { monday, operation } = await context.params;
-    const { pool, member } = await authorized(request);
-    validMonday(monday);
+    const access = await requireMember(request, false);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
+    parseMonday(monday);
     if (operation?.length) notFound();
     const client = await pool.connect();
     try {
@@ -443,16 +363,20 @@ export async function GET(request: Request, context: Context) {
 
 async function write(request: Request, context: Context) {
   try {
-    ensureOrigin(request);
     const { monday, operation } = await context.params;
-    const { pool, member } = await authorized(request);
-    validMonday(monday);
+    const access = await requireMember(request, true);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
+    parseMonday(monday);
     if (!operation?.length || (operation[1] && !idPattern.test(operation[1])))
       notFound();
     const hasCommandBody =
       request.method === 'PATCH' ||
       (request.method === 'POST' && operation[0] !== 'removed-reviews');
-    const body = hasCommandBody ? await bodyOf(request) : {};
+    const input = hasCommandBody ? await readJson(request) : { data: {} };
+    if (input instanceof Response) return input;
+    const body = input.data;
+    if (!isObject(body)) invalid();
     const client = await pool.connect();
     try {
       await client.query('BEGIN');

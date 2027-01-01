@@ -6,14 +6,8 @@ import {
   parseRecipePatch,
   patchHouseholdRecipe,
 } from '../../../../../server/recipes';
-import {
-  authorizedHousehold,
-  failure,
-  isConfiguredOrigin,
-  noStoreHeaders,
-  notAuthorized,
-  readJson,
-} from '../http';
+import { crash, failure, noStoreHeaders } from '../../api-response';
+import { accessRequired, readJson, requireMember } from '../../request';
 
 export const runtime = 'nodejs';
 
@@ -35,15 +29,16 @@ function recipeResponse(
 
 export async function GET(request: Request, { params }: Context) {
   try {
-    const { pool, member } = await authorizedHousehold(request);
-    if (!member) return notAuthorized();
+    const access = await requireMember(request, false);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
     const { recipeId } = await params;
     if (!isRecipeUuid(recipeId)) return notFound();
     const recipe = await getHouseholdRecipe(pool, member, recipeId);
     return recipe ? recipeResponse(recipe) : notFound();
-  } catch {
-    return failure(
-      500,
+  } catch (error) {
+    return crash(
+      error,
       'RECIPES_UNAVAILABLE',
       'Stored recipes are temporarily unavailable.',
     );
@@ -52,14 +47,9 @@ export async function GET(request: Request, { params }: Context) {
 
 export async function PATCH(request: Request, { params }: Context) {
   try {
-    if (!isConfiguredOrigin(request))
-      return failure(
-        403,
-        'INVALID_ORIGIN',
-        'Edit recipes from the meal planner website.',
-      );
-    const { pool, member } = await authorizedHousehold(request);
-    if (!member) return notAuthorized();
+    const access = await requireMember(request, true);
+    if (access instanceof Response) return access;
+    const { pool, member } = access;
     const { recipeId } = await params;
     if (!isRecipeUuid(recipeId)) return notFound();
     const body = await readJson(request);
@@ -80,7 +70,7 @@ export async function PATCH(request: Request, { params }: Context) {
     );
     if (result.kind === 'ok') return recipeResponse(result.recipe);
     if (result.kind === 'not-found') return notFound();
-    if (result.kind === 'forbidden') return notAuthorized();
+    if (result.kind === 'forbidden') return accessRequired();
     if (result.kind === 'precondition') {
       if (result.error.status === 412)
         return failure(
@@ -103,6 +93,6 @@ export async function PATCH(request: Request, { params }: Context) {
         'VALIDATION_FAILED',
         'This recipe contains an unknown ingredient or line.',
       );
-    return failure(500, 'RECIPE_SAVE_FAILED', 'The recipe could not be saved.');
+    return crash(error, 'RECIPE_SAVE_FAILED', 'The recipe could not be saved.');
   }
 }
