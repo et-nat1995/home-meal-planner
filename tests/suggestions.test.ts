@@ -68,3 +68,17 @@ test('prioritizes recorded likes over unknown, without treating unknown as disli
     ['liked', 'unknown', 'disliked'],
   );
 });
+
+test('a recent favorite waits behind unrated recipes but not disliked ones', () => {
+  const eligible = [
+    { id: 'recent', version: 1, adult: 5, kids: true, recent: true },
+    { id: 'unknown', version: 1 },
+    { id: 'disliked', version: 1, adult: 1, kids: false },
+  ];
+  assert.deepEqual(
+    selectDinnerSuggestions('2026-12-28', [], eligible).map(
+      (pick) => pick.recipe.id,
+    ),
+    ['unknown', 'recent', 'disliked'],
+  );
+});

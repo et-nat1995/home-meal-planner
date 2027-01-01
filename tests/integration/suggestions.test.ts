@@ -154,6 +154,41 @@ test(
 );
 
 test(
+  'favorites do not repeat every week when there are other recipes',
+  { skip: !databaseUrl },
+  async () => {
+    const pool = new Pool({ connectionString: databaseUrl });
+    try {
+      const member = await household(pool, 'UTC');
+      const { householdId } = member;
+      for (let index = 0; index < 8; index++) {
+        const id = await recipe(pool, householdId, 'Recipe ' + index);
+        if (index < 4)
+          await pool.query(
+            'INSERT INTO recipe_ratings(household_id,recipe_id,adult,kids) VALUES($1,$2,5,true)',
+            [householdId, id],
+          );
+      }
+      const planned: (string | null)[][] = [];
+      for (const monday of ['2099-01-05', '2099-01-12']) {
+        const { revision } = await getWeek(pool, householdId, monday);
+        const week = await fillDraftSuggestions(pool, member, monday, revision);
+        planned.push(
+          week.days
+            .slice(0, 4)
+            .map(({ dinner }) =>
+              dinner?.kind === 'recipe' ? dinner.recipeId : null,
+            ),
+        );
+      }
+      assert.equal(new Set(planned.flat()).size, 8);
+    } finally {
+      await pool.end();
+    }
+  },
+);
+
+test(
   'concurrent scheduled invocations record one result per household and week',
   { skip: !databaseUrl },
   async () => {
