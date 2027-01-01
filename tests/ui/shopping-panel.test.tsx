@@ -95,3 +95,52 @@ test('shopping puts changed decisions into readable review context, never an act
     cleanup();
   }
 });
+
+test('only calculated items can be excluded; hand-added items are removed', async () => {
+  const React = await import('react');
+  const { render, cleanup, screen } = await import('@testing-library/react');
+  const { ShoppingPanel } =
+    await import('../../src/features/household/shopping');
+  const item = (kind: ShoppingItem['kind']): ShoppingItem => ({
+    id: kind,
+    kind,
+    label: kind,
+    category: 'misc',
+    amount: null,
+    unit: null,
+    decisions: {
+      purchased: false,
+      onHand: false,
+      excluded: false,
+      overrideAmount: null,
+      overrideCategory: null,
+    },
+    sources: [],
+    review: null,
+  });
+  render(
+    React.createElement(ShoppingPanel, {
+      busy: false,
+      result: {
+        mode: 'finalized',
+        list: {
+          id: 'list-id',
+          revision: '"list-id-1"',
+          items: [item('calculated'), item('manual')],
+          removedReviews: [],
+        },
+      },
+      send: async () => true,
+    }),
+  );
+  try {
+    assert.equal(screen.getAllByLabelText('Excluded').length, 1);
+    assert.ok(screen.getByRole('button', { name: 'Remove manual' }));
+    assert.equal(
+      screen.queryByRole('button', { name: 'Remove calculated' }),
+      null,
+    );
+  } finally {
+    cleanup();
+  }
+});

@@ -60,6 +60,7 @@ export function HouseholdPlanner({
   const [editor, setEditor] = useState<Editor>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const workCount = useRef(0);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [refreshCount, setRefreshCount] = useState(0);
@@ -86,12 +87,48 @@ export function HouseholdPlanner({
     return () => controller.abort();
   }, [refreshCount]);
 
+  // Pick up the other shopper's changes while the list is open. Any stale tick
+  // is refused by the server, so an old page makes every other tap fail.
+  useEffect(() => {
+    if (tab !== 'list') return;
+    const controller = new AbortController();
+    async function refresh() {
+      if (document.hidden || inFlight.current) return;
+      const startedAt = workCount.current;
+      try {
+        const shopping = await request<ListResponse>(
+          '/weeks/' + selectedMonday + '/shopping-list',
+          { signal: controller.signal },
+        );
+        // A change made meanwhile has already loaded something newer.
+        if (controller.signal.aborted || startedAt !== workCount.current)
+          return;
+        setView((current) =>
+          current?.week.weekStart === selectedMonday
+            ? { ...current, shopping }
+            : current,
+        );
+      } catch {
+        // Stay quiet in the background; the next tap reports the problem.
+      }
+    }
+    const timer = setInterval(() => void refresh(), 5000);
+    document.addEventListener('visibilitychange', refresh);
+    void refresh();
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [tab, selectedMonday]);
+
   async function doWork(
     work: () => Promise<void>,
     onConflict?: () => Promise<void>,
   ) {
     if (inFlight.current) return false;
     inFlight.current = true;
+    workCount.current++;
     setBusy(true);
     setError('');
     setStatus('');
