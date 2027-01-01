@@ -194,6 +194,17 @@ function canonical(amount: ExactAmount, unit: Unit): ExactAmount {
   );
 }
 
+/** Totals are added up in cups; show small ones in spoons, not "1/48 cup". */
+export function readableVolume(amount: ExactAmount, unit: string | null) {
+  const n = BigInt(amount.numerator);
+  const d = BigInt(amount.denominator);
+  if (unit !== 'cup' || n * 4n >= d) return { amount, unit };
+  // Whole or half tablespoons only; anything finer reads better in teaspoons.
+  return n * 16n >= d && (n * 32n) % d === 0n
+    ? { amount: reducedAmount(n * 16n, d), unit: 'tbsp' }
+    : { amount: reducedAmount(n * 48n, d), unit: 'tsp' };
+}
+
 export function normalizeRequirement(input: {
   rawText: string;
   name: string | null;

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeRequirement } from '../src/server/ingredient-requirement';
+import {
+  normalizeRequirement,
+  readableVolume,
+} from '../src/server/ingredient-requirement';
 
 function raw(rawText: string) {
   return normalizeRequirement({
@@ -85,4 +88,25 @@ test('does not guess ambiguous quantities, packages, ingredients, or units', () 
     null,
     'partial structure must not borrow a contradictory raw ingredient',
   );
+});
+
+test('small volumes are shown in spoons', () => {
+  for (const [line, expected] of [
+    ['1 tsp salt', '1/1 tsp'],
+    ['1/2 tsp cumin', '1/2 tsp'],
+    ['4 tsp sugar', '4/1 tsp'],
+    ['2 tbsp oil', '2/1 tbsp'],
+    ['1 1/2 tbsp oil', '3/2 tbsp'],
+    ['4 tbsp oil', '1/4 cup'],
+    ['2 cups milk', '2/1 cup'],
+    ['100 g flour', '100/1 g'],
+  ]) {
+    const parsed = raw(line)!;
+    const { amount, unit } = readableVolume(parsed.amount, parsed.unit);
+    assert.equal(
+      `${amount.numerator}/${amount.denominator} ${unit}`,
+      expected,
+      line,
+    );
+  }
 });

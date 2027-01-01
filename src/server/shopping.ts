@@ -1,6 +1,10 @@
 import type { Pool, PoolClient } from 'pg';
 import { revisionTag } from '../contracts/revision';
-import { normalizeRequirement, reducedAmount } from './ingredient-requirement';
+import {
+  normalizeRequirement,
+  readableVolume,
+  reducedAmount,
+} from './ingredient-requirement';
 export { reducedAmount } from './ingredient-requirement';
 
 type Queryable = Pool | PoolClient;
@@ -243,6 +247,40 @@ export async function readShoppingList(
   return result && dto(result);
 }
 
+/** Matches the key that a recipe's "Matching name" is stored under. */
+function ingredientKey(name: string) {
+  return name.toLowerCase().normalize('NFC');
+}
+
+/** A corrected category also applies to this ingredient on later lists. */
+export async function rememberCategory(
+  client: PoolClient,
+  householdId: string,
+  listId: string,
+  itemId: string,
+  category: Category,
+) {
+  const {
+    rows: [item],
+  } = await client.query<{ label: string; ingredient_id: string | null }>(
+    `SELECT label,ingredient_id FROM shopping_items
+      WHERE household_id=$1 AND list_id=$2 AND id=$3`,
+    [householdId, listId, itemId],
+  );
+  if (item.ingredient_id)
+    await client.query(
+      'UPDATE ingredients SET category=$3 WHERE household_id=$1 AND id=$2',
+      [householdId, item.ingredient_id, category],
+    );
+  else
+    await client.query(
+      `INSERT INTO ingredients(household_id,normalized_key,name,category)
+       VALUES($1,$2,$3,$4)
+       ON CONFLICT(household_id,normalized_key) DO UPDATE SET category=excluded.category`,
+      [householdId, ingredientKey(item.label), item.label, category],
+    );
+}
+
 type Requirement = {
   slot_id: string;
   recipe_id: string;
@@ -340,6 +378,13 @@ export async function reconcileShoppingList(
       ORDER BY s.day_offset,il.position`,
     [householdId, planId],
   );
+  const known = await client.query<{ key: string; category: Category }>(
+    'SELECT normalized_key AS key,category FROM ingredients WHERE household_id=$1',
+    [householdId],
+  );
+  const categoryByKey = new Map(
+    known.rows.map(({ key, category }) => [key, category]),
+  );
   const priorItems = previous.items.filter(
     (current) => current.kind === 'calculated',
   );
@@ -406,13 +451,15 @@ export async function reconcileShoppingList(
         existing.category = row.category ?? existing.category;
       }
     } else {
+      const label = row.name ?? normalized?.name ?? row.raw_text;
       groups.set(groupKey, {
         ids: [current.id],
-        label: row.name ?? normalized?.name ?? row.raw_text,
+        label,
         ingredientId: row.ingredient_id,
         amount: quantity,
         unit,
-        category: row.category ?? 'misc',
+        category:
+          row.category ?? categoryByKey.get(ingredientKey(label)) ?? 'misc',
       });
     }
   }
@@ -427,6 +474,8 @@ export async function reconcileShoppingList(
   }[] = [];
   let changed = updatedContributions;
   for (const group of groups.values()) {
+    if (group.amount)
+      Object.assign(group, readableVolume(group.amount, group.unit));
     const prior = oldByGroup.get(key(group.ids));
     const predecessors = prior
       ? [prior]
