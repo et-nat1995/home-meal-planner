@@ -142,6 +142,29 @@ test('only an active household member with a valid session has access', async ()
       }),
       /Both household seats/,
     );
+    const guesses = [];
+    for (let guess = 1; guess <= 5; guess++) {
+      const response = await auth.handler(
+        new Request('http://localhost:3000/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://localhost:3000',
+            'x-forwarded-for': '10.0.0.' + guess,
+          },
+          body: JSON.stringify({
+            email: input.email,
+            password: 'wrong-password-' + guess,
+          }),
+        }),
+      );
+      guesses.push(response.status);
+    }
+    assert.deepEqual(
+      guesses,
+      [401, 401, 401, 429, 429],
+      'a faked address must not reset the sign-in limit',
+    );
   } finally {
     await pool.end();
   }

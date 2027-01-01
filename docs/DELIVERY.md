@@ -18,6 +18,7 @@
 
 ## Before household deployment
 
-1. Choose local DNS/HTTPS, a Pi service and backup/restore workflow, and a tested password recovery and membership revocation process. Rehearse with synthetic data. There is no deployed app or timer in this branch.
-2. Design AI-assisted intake separately: select allowed sources and a provider, confirm processing and retention, and test review-before-save. The working recipe editor supports manual entry, including pasted text and optional source attribution. It does not fetch URLs, send recipe data to providers, parse photos/videos, or authorize an external assistant.
-3. Use two phones with synthetic data for the household trial. Confirm narrow-screen usability, independent sessions, and failure recovery before adopting it. Detailed holiday meal planning, Google identity linking, and public recipe publication remain separate work.
+1. Sign-in attempts are limited for all visitors together, because a visitor can fake their address. When the HTTPS proxy is chosen, have it overwrite `X-Forwarded-For` and set `trustedProxies` in `src/server/auth.ts` to limit each address separately.
+2. Choose local DNS/HTTPS, a Pi service and backup/restore workflow, and a tested password recovery and membership revocation process. Rehearse with synthetic data. There is no deployed app or timer in this branch.
+3. Design AI-assisted intake separately: select allowed sources and a provider, confirm processing and retention, and test review-before-save. The working recipe editor supports manual entry, including pasted text and optional source attribution. It does not fetch URLs, send recipe data to providers, parse photos/videos, or authorize an external assistant.
+4. Use two phones with synthetic data for the household trial. Confirm narrow-screen usability, independent sessions, and failure recovery before adopting it. Detailed holiday meal planning, Google identity linking, and public recipe publication remain separate work.
