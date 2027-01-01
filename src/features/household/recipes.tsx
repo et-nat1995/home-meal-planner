@@ -71,10 +71,14 @@ export function RecipeEditor({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    // After a conflict, `current` is newer than these rows. A line removed
+    // by the other person is saved again as a new line.
+    const savedIds = new Set(recipe?.ingredients.map(({ id }) => id));
     try {
       const ingredients = rows
         .map(({ ingredient, amount }) => ({
           ...ingredient,
+          id: savedIds.has(ingredient.id) ? ingredient.id : undefined,
           rawText: ingredient.rawText.trim(),
           amount: readAmount(amount),
         }))
@@ -167,7 +171,7 @@ export function RecipeEditor({
             Original ingredient text
             <input
               value={ingredient.rawText}
-              maxLength={500}
+              maxLength={300}
               onChange={(event) => {
                 const rawText = event.target.value;
                 updateRow(key, (row) => ({

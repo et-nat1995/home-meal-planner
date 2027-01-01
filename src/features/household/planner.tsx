@@ -283,95 +283,92 @@ export function HouseholdPlanner({
         ) : (
           !error && <p role="status">Loading the shopping list…</p>
         ))}
-      {tab === 'recipes' && (
-        <>
-          <div className="sectionHead">
-            <div>
-              <h2>Your recipe box</h2>
-              <p>Save the meals you actually make.</p>
-            </div>
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => setEditor('new')}
-            >
-              Add recipe
-            </button>
+      {/* Hidden, not removed, so switching tabs keeps a half-typed recipe. */}
+      <div hidden={tab !== 'recipes'}>
+        <div className="sectionHead">
+          <div>
+            <h2>Your recipe box</h2>
+            <p>Save the meals you actually make.</p>
           </div>
-          {editor && (
-            <RecipeEditor
-              key={editor === 'new' ? 'new' : editor.recipe.id}
-              current={editor === 'new' ? null : editor}
-              busy={busy}
-              onCancel={() => setEditor(null)}
-              onSave={(form) => void saveRecipe(form)}
-              onArchive={
-                editor === 'new'
-                  ? undefined
-                  : () => void saveRecipe({ status: 'archived' })
-              }
-            />
-          )}
-          {editor && editor !== 'new' && !editor.recipe.archived && (
-            <RecipeRatings key={editor.recipe.id} recipeId={editor.recipe.id} />
-          )}
-          <form
-            className="workspaceForm listCard"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void doWork(async () =>
-                setSearch(
-                  await request<RecipeList>(
-                    '/recipes?q=' + encodeURIComponent(query.trim()),
-                  ),
-                ),
-              );
-            }}
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => setEditor('new')}
           >
-            <label>
-              Find a recipe
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <div className="workspaceActions">
-              <button className="workspaceButton" disabled={busy}>
-                Search
-              </button>
-              {search && (
-                <button
-                  type="button"
-                  className="workspaceButton"
-                  onClick={() => {
-                    setSearch(null);
-                    setQuery('');
-                  }}
-                >
-                  Clear search
-                </button>
-              )}
-            </div>
-          </form>
-          {(search ?? recipes)?.hasMore && (
-            <p>
-              Showing the first page. Search by title to find other recipes.
-            </p>
-          )}
-          {recipes || search ? (
-            <RecipeCards
-              recipes={(search ?? recipes)?.recipes ?? []}
-              onOpen={(id) =>
-                void doWork(async () =>
-                  setEditor(await request<RecipeResponse>('/recipes/' + id)),
-                )
-              }
+            Add recipe
+          </button>
+        </div>
+        {editor && (
+          <RecipeEditor
+            key={editor === 'new' ? 'new' : editor.recipe.id}
+            current={editor === 'new' ? null : editor}
+            busy={busy}
+            onCancel={() => setEditor(null)}
+            onSave={(form) => void saveRecipe(form)}
+            onArchive={
+              editor === 'new'
+                ? undefined
+                : () => void saveRecipe({ status: 'archived' })
+            }
+          />
+        )}
+        {editor && editor !== 'new' && !editor.recipe.archived && (
+          <RecipeRatings key={editor.recipe.id} recipeId={editor.recipe.id} />
+        )}
+        <form
+          className="workspaceForm listCard"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void doWork(async () =>
+              setSearch(
+                await request<RecipeList>(
+                  '/recipes?q=' + encodeURIComponent(query.trim()),
+                ),
+              ),
+            );
+          }}
+        >
+          <label>
+            Find a recipe
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
             />
-          ) : (
-            !error && <p role="status">Loading recipes…</p>
-          )}
-        </>
-      )}
+          </label>
+          <div className="workspaceActions">
+            <button className="workspaceButton" disabled={busy}>
+              Search
+            </button>
+            {search && (
+              <button
+                type="button"
+                className="workspaceButton"
+                onClick={() => {
+                  setSearch(null);
+                  setQuery('');
+                }}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+        </form>
+        {(search ?? recipes)?.hasMore && (
+          <p>Showing the first page. Search by title to find other recipes.</p>
+        )}
+        {recipes || search ? (
+          <RecipeCards
+            recipes={(search ?? recipes)?.recipes ?? []}
+            onOpen={(id) =>
+              void doWork(async () =>
+                setEditor(await request<RecipeResponse>('/recipes/' + id)),
+              )
+            }
+          />
+        ) : (
+          !error && <p role="status">Loading recipes…</p>
+        )}
+      </div>
     </PreviewShell>
   );
 }

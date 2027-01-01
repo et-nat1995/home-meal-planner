@@ -19,7 +19,7 @@ Paths in the table are relative to `/api/v1`. Lists and plans share the local Mo
 | Method and path | Request / behavior | Response |
 | --- | --- | --- |
 | `GET /session` | Read authenticated user and household display settings. Authentication sign-in/sign-out lives under the selected auth framework, not this domain endpoint. | `200` user and household timezone |
-| `GET /recipes?q=` | Search title or tag within active private recipes, up to 50; archived records remain available by id. | `200` recipe summaries and `hasMore` |
+| `GET /recipes?q=` | Search title or tag within active private recipes, up to 500; archived records remain available by id. | `200` recipe summaries and `hasMore` |
 | `POST /recipes` | Title, ordered ingredients and steps, optional source reference. Ingredient lines carry original text, optional exact amount, unit and confirmed canonical identity. | `201`, Location header, recipe and tag |
 | `GET /recipes/{recipeId}` | Current revision, including archived content if permitted. | `200` recipe detail and tag |
 | `PATCH /recipes/{recipeId}` | Save changes against the current revision; existing ingredient lines retain opaque IDs across reorder and edits. Archive through `status: "archived"`; keep existing plans readable. Do not offer hard delete or new assignment of archived recipes. | `200` saved recipe and tag |
